@@ -1,0 +1,684 @@
+{
+  "id": "ml",
+  "num": "01",
+  "title": "Machine Learning",
+  "short": "ML",
+  "tagline": "Go from raw, messy data to models you can trust: clean features, classic algorithms, clustering, and honest evaluation.",
+  "hue": 172,
+  "widgetFile": "m1-ml.js",
+  "lessons": [
+    {
+      "id": "ml-preprocessing",
+      "title": "Data Preprocessing & Feature Engineering",
+      "summary": "Clean messy data, put numbers on a fair scale, turn words into numbers — without cheating.",
+      "duration": "14 min",
+      "simple": "Real-world data is messy: some cells are empty, some numbers are huge while others are tiny, and some columns are words like <em>\"Boston\"</em>. <b>Preprocessing</b> cleans and reshapes this data so a model can learn from it. <b>Feature engineering</b> means creating or transforming columns (features) so the useful pattern is easier to see.",
+      "analogy": "Think of cooking. Before you cook, you wash the vegetables (remove bad data), cut everything to a similar size so it cooks evenly (scaling), and replace a missing ingredient with something sensible (imputation). A great chef with badly prepared ingredients still makes a bad dish — same with a great model on messy data.",
+      "concepts": [
+        {
+          "name": "Handling Missing Values",
+          "keywords": [
+            "missing",
+            "null",
+            "nan",
+            "blank",
+            "imputation",
+            "impute",
+            "mean",
+            "median",
+            "mode",
+            "drop",
+            "indicator"
+          ],
+          "simple": "A <b>missing value</b> is an empty cell — someone skipped a survey question, or a sensor failed. Most models crash or misbehave on blanks, so we must handle them. Options: <b>drop</b> the row, <b>impute</b> (fill in) with the column's <b>mean</b> (average), <b>median</b> (middle value) or <b>mode</b> (most common value, for categories), and optionally add an <b>indicator</b> column saying \"this was missing\".",
+          "example": "Ages: <code>25, 30, ?, 35, 100</code>.<br>• <b>Mean</b> of known values = (25+30+35+100) / 4 = <b>47.5</b> — pulled up by the 100.<br>• <b>Median</b> = middle of 25, 30, 35, 100 = (30+35)/2 = <b>32.5</b> — not fooled by the outlier.<br>• <b>Mode</b> works for words: cities <code>Delhi, Pune, Delhi, ?</code> → fill <b>Delhi</b>.<br>• <b>Indicator</b>: add <code>age_was_missing = 1</code> so the model can learn if \"skipping the question\" itself means something.",
+          "realLife": "Hospitals fill missing lab results before risk models run. Banks often add a \"missing income\" flag because applicants who hide income can behave differently. Retail demand forecasts fill gaps when a store's sales system was offline for a day.",
+          "formula": "mean = (x₁ + x₂ + … + xₙ) / n   ·   median = middle value after sorting",
+          "code": "from sklearn.impute import SimpleImputer\nimport numpy as np\n\nX = np.array([[25], [30], [np.nan], [35], [100]])\nimp = SimpleImputer(strategy=\"median\", add_indicator=True)\nprint(imp.fit_transform(X))\n# [[25, 0], [30, 0], [32.5, 1], [35, 0], [100, 0]]"
+        },
+        {
+          "name": "Feature Scaling: Standardization",
+          "keywords": [
+            "standardization",
+            "standardize",
+            "z-score",
+            "zscore",
+            "standardscaler",
+            "scaling",
+            "mean",
+            "standard deviation"
+          ],
+          "simple": "<b>Standardization</b> rescales a column so its mean is <b>0</b> and its standard deviation (typical spread) is <b>1</b>. Each value becomes \"how many standard deviations above or below average\" it is. This stops a feature with big numbers (salary in dollars) from bullying a feature with small numbers (years of experience).",
+          "example": "Test scores <code>60, 70, 80</code>: mean μ = 70, standard deviation σ ≈ 8.16.<br>• 80 → (80 − 70) / 8.16 = <b>+1.22</b><br>• 70 → <b>0</b><br>• 60 → <b>−1.22</b><br>Now a score of +1.22 means \"1.22 spreads above average\", no matter the original units.",
+          "realLife": "Used before distance- or gradient-based models: K-Means, KNN, SVMs, logistic regression, neural networks and PCA. Credit-scoring models standardize income, debt and age so each gets a fair say. (Tree models like random forests don't need it.)",
+          "formula": "z = (x − μ) / σ",
+          "code": "from sklearn.preprocessing import StandardScaler\n\nscaler = StandardScaler()\nX_train_s = scaler.fit_transform(X_train)  # learn mean & std on TRAIN\nX_test_s  = scaler.transform(X_test)       # reuse them on test"
+        },
+        {
+          "name": "Feature Scaling: Normalization (Min-Max)",
+          "keywords": [
+            "normalization",
+            "normalize",
+            "min-max",
+            "minmax",
+            "minmaxscaler",
+            "scaling",
+            "range",
+            "0 to 1"
+          ],
+          "simple": "<b>Min-Max normalization</b> squeezes a column into the range <b>0 to 1</b>: the smallest value becomes 0, the largest becomes 1, everything else lands in between. It keeps the shape of the data but is sensitive to outliers — one giant value squashes everyone else toward 0.",
+          "example": "House sizes <code>1000, 1500, 3000</code> sq ft: min = 1000, max = 3000.<br>• 1500 → (1500 − 1000) / (3000 − 1000) = <b>0.25</b><br>• 1000 → <b>0</b>, 3000 → <b>1</b><br>Add a 20,000 sq ft mansion and 1500 becomes just 0.026!",
+          "realLife": "Image pixels (0–255) are divided by 255 to land in 0–1 before going into neural networks. Recommendation systems normalize ratings and watch-time so they can be combined. Also handy when a feature must be bounded, like inputs to a sigmoid.",
+          "formula": "x' = (x − min) / (max − min)",
+          "code": "from sklearn.preprocessing import MinMaxScaler\n\nscaler = MinMaxScaler()            # default range (0, 1)\nX_train_n = scaler.fit_transform(X_train)\nX_test_n  = scaler.transform(X_test)  # test may fall slightly outside 0..1"
+        },
+        {
+          "name": "One-Hot Encoding",
+          "keywords": [
+            "one-hot",
+            "onehot",
+            "one hot",
+            "dummy",
+            "dummies",
+            "categorical",
+            "encoding",
+            "nominal"
+          ],
+          "simple": "Models need numbers, not words. <b>One-hot encoding</b> turns a category column into several 0/1 columns — one per category. Each row has a single \"1\" (hot) in the column of its category. It never pretends one category is \"bigger\" than another.",
+          "example": "Column <code>color</code> = Red, Green, Blue becomes three columns:<br>• Red → <code>[1, 0, 0]</code><br>• Green → <code>[0, 1, 0]</code><br>• Blue → <code>[0, 0, 1]</code><br>Downside: a column with 10,000 different values (like zip codes) creates 10,000 columns.",
+          "realLife": "Used everywhere for low-cardinality categories: payment method (card/UPI/cash) in fraud models, device type (phone/tablet/TV) at Netflix, day of week in demand forecasting at Uber.",
+          "code": "import pandas as pd\nfrom sklearn.preprocessing import OneHotEncoder\n\ndf = pd.DataFrame({\"color\": [\"Red\", \"Green\", \"Blue\"]})\nenc = OneHotEncoder(handle_unknown=\"ignore\", sparse_output=False)\nprint(enc.fit_transform(df[[\"color\"]]))\nprint(enc.get_feature_names_out())  # color_Blue, color_Green, color_Red"
+        },
+        {
+          "name": "Ordinal Encoding",
+          "keywords": [
+            "ordinal",
+            "label encoding",
+            "ordinalencoder",
+            "ordered",
+            "category",
+            "encoding",
+            "rank"
+          ],
+          "simple": "<b>Ordinal encoding</b> replaces each category with a single integer. It is perfect when categories have a <b>natural order</b> (Small &lt; Medium &lt; Large). It is risky for unordered categories, because the model may think \"Pune (2) &gt; Mumbai (1)\", which means nothing.",
+          "example": "T-shirt size: <b>S → 0, M → 1, L → 2, XL → 3</b>. The model correctly learns \"bigger number = bigger shirt\".<br>Education: <code>High school → 0, Bachelor → 1, Master → 2, PhD → 3</code>.",
+          "realLife": "Customer satisfaction (bad/okay/good/great), credit ratings (AAA, AA, A…), and clothing sizes in e-commerce. Tree models (random forests, XGBoost) often handle ordinal codes fine even for loosely ordered data.",
+          "code": "from sklearn.preprocessing import OrdinalEncoder\n\nenc = OrdinalEncoder(categories=[[\"S\", \"M\", \"L\", \"XL\"]])\nprint(enc.fit_transform([[\"M\"], [\"S\"], [\"XL\"]]))\n# [[1.], [0.], [3.]]"
+        },
+        {
+          "name": "Target Encoding",
+          "keywords": [
+            "target encoding",
+            "mean encoding",
+            "targetencoder",
+            "high cardinality",
+            "categorical",
+            "encoding",
+            "smoothing"
+          ],
+          "simple": "<b>Target encoding</b> replaces each category with the <b>average of the target</b> (the thing you predict) for that category. One column instead of thousands — great for categories with many values. But it peeks at the answer, so it must be computed on training data only, with smoothing or cross-fitting to avoid leakage.",
+          "example": "Predicting house price. Training rows: Austin $420k, $380k, $400k → Austin = <b>$400k</b>. Boston $780k, $820k → Boston = <b>$800k</b>. Every \"Boston\" row now gets the number 800. A city seen only once is blended toward the overall average (smoothing) so one lucky sale doesn't fool the model.",
+          "realLife": "Ad click prediction (encode millions of website IDs by their average click rate), ride-sharing (pickup zone → average fare), and many Kaggle-winning solutions for high-cardinality columns like zip codes and product IDs.",
+          "formula": "encoded(city) = mean of target over training rows with that city (often smoothed toward the global mean)",
+          "code": "from sklearn.preprocessing import TargetEncoder  # scikit-learn >= 1.3\n\nenc = TargetEncoder(smooth=\"auto\")\n# fit_transform uses internal cross-fitting to reduce leakage\nX_train_te = enc.fit_transform(X_train[[\"city\"]], y_train)\nX_test_te  = enc.transform(X_test[[\"city\"]])"
+        },
+        {
+          "name": "Preventing Data Leakage",
+          "keywords": [
+            "leakage",
+            "data leakage",
+            "leak",
+            "pipeline",
+            "fit on train",
+            "train test split",
+            "time split",
+            "timeseriessplit",
+            "cheating"
+          ],
+          "simple": "<b>Data leakage</b> is when information from the test set (or from the future) sneaks into training. The model looks amazing in testing, then fails in the real world. Rules: <b>split first</b>, <b>fit</b> imputers/scalers/encoders on the <b>training set only</b>, wrap steps in a <b>pipeline</b>, and for time data <b>train on the past, test on the future</b>.",
+          "example": "You scale all 1,000 rows, then split. The test rows' values already shaped the mean and std — a small leak.<br>A bigger leak: predicting loan default using a column <code>days_late_payment</code> that's only filled <em>after</em> a default. 99% accuracy in testing, useless in reality.<br>Time data: train on Jan–Sep sales, test on Oct–Dec — never shuffle the future into training.",
+          "realLife": "A famous case: hospital models that \"detected\" disease by learning which scanner or hospital the image came from. Kaggle competitions regularly discover leaks. Banks and Zillow-style price models use strict time-based backtesting for exactly this reason.",
+          "code": "from sklearn.pipeline import make_pipeline\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import cross_val_score, TimeSeriesSplit\n\npipe = make_pipeline(SimpleImputer(strategy=\"median\"),\n                     StandardScaler(), LogisticRegression())\n# each fold fits imputer+scaler on its own training part only\nscores = cross_val_score(pipe, X, y, cv=TimeSeriesSplit(n_splits=5))"
+        }
+      ],
+      "howItWorks": [
+        "<b>Split</b> the data into train and test first (by time if the data has dates).",
+        "<b>Fill missing values</b> using statistics learned from the training set (median is safer with outliers).",
+        "<b>Encode categories</b>: one-hot for unordered, ordinal for ordered, target encoding for many-valued columns.",
+        "<b>Scale numbers</b> (standardize or min-max) when using distance- or gradient-based models.",
+        "Put all steps in a <b>pipeline</b> so the exact same transformations are applied to new data in production."
+      ],
+      "takeaways": [
+        "Garbage in, garbage out: data preparation often matters more than the choice of model.",
+        "Median imputation is safer than mean when there are outliers; an indicator column keeps the \"was missing\" signal.",
+        "Standardize (mean 0, std 1) or min-max (0 to 1) features for distance- and gradient-based models; trees don’t need it.",
+        "One-hot for unordered categories, ordinal for ordered ones, target encoding for columns with many values.",
+        "Split first, fit every transformer on training data only, and use pipelines to avoid leakage."
+      ],
+      "quiz": [
+        {
+          "q": "Incomes in a column are 30k, 35k, 40k, ?, 5,000k (one billionaire). Which fill value is most sensible for the blank?",
+          "options": [
+            "The mean, about 1,276k",
+            "The median, 37.5k",
+            "Zero",
+            "The maximum, 5,000k"
+          ],
+          "answer": 1,
+          "explain": "The median ignores the extreme outlier, giving a typical income (37.5k). The mean is dragged up to an unrealistic value by the billionaire."
+        },
+        {
+          "q": "You have a column \"city\" with values Paris, Tokyo, Lima (no natural order) and a linear model. Which encoding is the safest default?",
+          "options": [
+            "Ordinal: Paris=0, Tokyo=1, Lima=2",
+            "Leave the text as it is",
+            "One-hot encoding",
+            "Min-Max scaling"
+          ],
+          "answer": 2,
+          "explain": "One-hot encoding creates a separate 0/1 column per city, so the model does not assume a fake order like Lima > Tokyo > Paris."
+        },
+        {
+          "q": "Which workflow causes data leakage?",
+          "options": [
+            "Split data, then fit the scaler on the training set",
+            "Fit the StandardScaler on the full dataset, then split into train and test",
+            "Use a Pipeline inside cross-validation",
+            "Train on January–September, test on October–December"
+          ],
+          "answer": 1,
+          "explain": "Fitting the scaler on all rows lets test-set statistics (mean, std) influence training, so test scores become over-optimistic."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Clean & Scale a Housing Dataset",
+        "description": "Edit the numbers (leave blanks for missing), pick an imputation strategy and a scaler, and watch the table and number lines change."
+      }
+    },
+    {
+      "id": "ml-supervised",
+      "title": "Supervised Learning Algorithms",
+      "summary": "Learn from labelled examples to predict numbers (regression) or categories (classification).",
+      "duration": "16 min",
+      "simple": "In <b>supervised learning</b> you show the computer many examples <em>with the right answer attached</em> (labels), and it learns a rule that maps inputs to answers. If the answer is a number (price, temperature) it is <b>regression</b>; if it is a category (spam / not spam) it is <b>classification</b>.",
+      "analogy": "Like a student practising with an answer key. After solving 1,000 maths problems and checking each answer, the student spots the pattern and can solve new problems in the exam — where the answer key is hidden.",
+      "concepts": [
+        {
+          "name": "Linear Regression",
+          "keywords": [
+            "linear regression",
+            "regression",
+            "line of best fit",
+            "least squares",
+            "slope",
+            "intercept",
+            "ols",
+            "mse"
+          ],
+          "simple": "<b>Linear regression</b> draws the straight line that best fits the data, then uses it to predict numbers. \"Best\" means the line with the smallest average squared error between predictions and real values (<b>least squares</b>). The slope tells you how much the output changes when the input grows by 1.",
+          "example": "Houses: price ($k) = <b>0.2 × size + 20</b>.<br>• A 1,000 sq ft house → 0.2 × 1000 + 20 = <b>$220k</b>.<br>• Each extra 100 sq ft adds 0.2 × 100 = <b>$20k</b>.<br>With several inputs it becomes price = w₁·size + w₂·bedrooms + w₃·age + b.",
+          "realLife": "Zillow-style home price estimates (as a baseline), sales forecasting, estimating insurance costs, and economics research (\"how much does one extra year of school raise income?\"). Loved because it's fast and easy to explain.",
+          "formula": "ŷ = w·x + b   ·   minimize MSE = (1/n) Σ (yᵢ − ŷᵢ)²",
+          "code": "from sklearn.linear_model import LinearRegression\n\nX = [[800], [1000], [1500], [2000]]   # size (sq ft)\ny = [180, 220, 320, 420]              # price ($k)\nmodel = LinearRegression().fit(X, y)\nprint(model.coef_, model.intercept_)  # slope 0.2, intercept 20\nprint(model.predict([[1200]]))        # -> about 260"
+        },
+        {
+          "name": "Logistic Regression",
+          "keywords": [
+            "logistic regression",
+            "classification",
+            "sigmoid",
+            "probability",
+            "binary",
+            "log loss",
+            "decision boundary"
+          ],
+          "simple": "Despite the name, <b>logistic regression</b> is for <b>classification</b>. It computes a weighted score like linear regression, then squashes it through the <b>sigmoid</b> curve into a probability between 0 and 1. If the probability is above a threshold (often 0.5), predict \"yes\".",
+          "example": "Spam filter: score z = 2.0 × (number of \"FREE!!!\") + 1.5 × (has link) − 3.<br>Email with 2 \"FREE!!!\" and a link: z = 4 + 1.5 − 3 = 2.5 → σ(2.5) = 1/(1+e^−2.5) ≈ <b>0.92</b> → spam.<br>Email with none: z = −3 → σ(−3) ≈ <b>0.05</b> → not spam.",
+          "realLife": "Credit approval and default risk at banks, click-through prediction for ads, medical risk scores (e.g. likelihood of disease), customer churn prediction. Its probabilities and weights are easy to audit — important in regulated industries.",
+          "formula": "p = σ(w·x + b) = 1 / (1 + e^−(w·x + b))",
+          "code": "from sklearn.linear_model import LogisticRegression\n\nclf = LogisticRegression()\nclf.fit(X_train, y_train)            # y = 0 or 1\nprobs = clf.predict_proba(X_test)[:, 1]  # P(class 1)\npreds = (probs >= 0.5).astype(int)"
+        },
+        {
+          "name": "Decision Trees",
+          "keywords": [
+            "decision tree",
+            "tree",
+            "split",
+            "gini",
+            "entropy",
+            "node",
+            "leaf",
+            "cart",
+            "depth"
+          ],
+          "simple": "A <b>decision tree</b> asks a series of yes/no questions, like a flowchart, until it reaches an answer at a <b>leaf</b>. It picks each question to split the data into groups that are as \"pure\" (mostly one answer) as possible, measured by <b>Gini impurity</b> or <b>entropy</b>. Easy to read, but a deep tree memorizes noise (overfits).",
+          "example": "Should the bank approve a loan?<br>• Income &gt; $50k? → <b>No</b> → reject.<br>• <b>Yes</b> → Existing debt &gt; $20k? → Yes → reject; No → approve.<br>Gini of a group with 8 approve / 2 reject = 1 − (0.8² + 0.2²) = <b>0.32</b>. A pure group (10/0) has Gini 0.",
+          "realLife": "Loan approval rules, medical triage checklists, customer-support routing, and as the building block of random forests and gradient boosting — the most common models for table data in industry.",
+          "formula": "Gini = 1 − Σ pₖ²   (pₖ = share of class k in the node)",
+          "code": "from sklearn.tree import DecisionTreeClassifier, export_text\n\ntree = DecisionTreeClassifier(max_depth=3, criterion=\"gini\")\ntree.fit(X_train, y_train)\nprint(export_text(tree, feature_names=list(X_train.columns)))"
+        },
+        {
+          "name": "Random Forests",
+          "keywords": [
+            "random forest",
+            "forest",
+            "ensemble",
+            "bagging",
+            "bootstrap",
+            "trees",
+            "majority vote",
+            "feature importance"
+          ],
+          "simple": "A <b>random forest</b> trains many decision trees, each on a random sample of rows (<b>bootstrap</b>) and considering a random subset of features at each split. Then it lets them <b>vote</b> (classification) or <b>averages</b> them (regression). Individual trees make different mistakes, so the crowd is more accurate and much less overfit.",
+          "example": "500 trees judge a transaction. 430 say \"fraud\", 70 say \"legit\" → forest predicts <b>fraud</b> with 430/500 = <b>86%</b> of votes.<br>For a house price: trees predict $310k, $295k, $330k → average = <b>$311.7k</b>.",
+          "realLife": "Fraud detection at banks, predicting customer churn at telecoms, ranking features for scientists (\"which genes matter?\"), and as a strong, low-effort baseline for almost any table dataset.",
+          "code": "from sklearn.ensemble import RandomForestClassifier\n\nrf = RandomForestClassifier(n_estimators=500, max_features=\"sqrt\",\n                            n_jobs=-1, random_state=42)\nrf.fit(X_train, y_train)\nprint(rf.score(X_test, y_test))\nprint(rf.feature_importances_)"
+        },
+        {
+          "name": "Gradient Boosting (XGBoost, LightGBM)",
+          "keywords": [
+            "gradient boosting",
+            "boosting",
+            "xgboost",
+            "lightgbm",
+            "catboost",
+            "gbm",
+            "ensemble",
+            "leaf-wise",
+            "level-wise"
+          ],
+          "simple": "<b>Gradient boosting</b> also combines many trees, but builds them <b>one after another</b>: each new small tree tries to fix the errors (residuals) the previous trees still make. Add them all up (with a small learning rate) and you get a very accurate model. <b>XGBoost</b> and <b>LightGBM</b> are two fast, popular libraries for it.<br><b>The difference, simply:</b> XGBoost (2014) by default grows each tree <em>level by level</em> (balanced) and has strong built-in regularization — a reliable all-rounder. LightGBM (Microsoft, 2017) grows trees <em>leaf by leaf</em> (always splitting the leaf that reduces error most) and buckets values into histograms, so it is usually <b>faster and lighter on memory for big data</b>, but can overfit small datasets unless you limit <code>num_leaves</code>.",
+          "example": "Predicting a house worth $300k:<br>• Tree 1 predicts $250k → error $50k.<br>• Tree 2 learns to predict that error; with learning rate 0.5 it adds 0.5 × 50 = $25k → $275k.<br>• Tree 3 fixes the remaining $25k error: adds $12.5k → $287.5k … each step gets closer.",
+          "realLife": "The champion for table data: wins most Kaggle competitions on tabular data, powers fraud detection, credit scoring, ad click prediction, search ranking (LambdaMART) and demand forecasting at companies like Uber, Airbnb and Microsoft.",
+          "formula": "Fₘ(x) = Fₘ₋₁(x) + η · treeₘ(x),  where treeₘ is fit to the current errors (gradients)",
+          "code": "import xgboost as xgb\nimport lightgbm as lgb\n\nxgb_model = xgb.XGBClassifier(n_estimators=400, learning_rate=0.05,\n                              max_depth=6)          # level-wise trees\nlgb_model = lgb.LGBMClassifier(n_estimators=400, learning_rate=0.05,\n                               num_leaves=31)       # leaf-wise trees\nxgb_model.fit(X_train, y_train)\nlgb_model.fit(X_train, y_train)"
+        }
+      ],
+      "howItWorks": [
+        "Collect <b>labelled examples</b>: inputs (features) plus the correct answer (label).",
+        "Split into <b>training</b> and <b>test</b> sets.",
+        "Pick a model (linear/logistic for simple and explainable; forests or boosting for accuracy on tables).",
+        "<b>Train</b>: the algorithm adjusts its parameters to reduce error on the training data (e.g. least squares, gradient descent, best splits).",
+        "<b>Evaluate</b> on the unseen test set, then deploy to predict new cases."
+      ],
+      "takeaways": [
+        "Supervised learning = learning from examples that come with the right answers (labels).",
+        "Regression predicts numbers (linear regression); classification predicts categories (logistic regression outputs probabilities).",
+        "Decision trees are readable flowcharts but overfit alone; random forests average many randomized trees.",
+        "Gradient boosting builds trees one after another to fix earlier mistakes — XGBoost (level-wise, robust) and LightGBM (leaf-wise, very fast) dominate table data."
+      ],
+      "quiz": [
+        {
+          "q": "A model predicts whether a customer will cancel their subscription (yes/no) and outputs a probability. Which algorithm fits this description best?",
+          "options": [
+            "Linear regression",
+            "K-Means",
+            "Logistic regression",
+            "PCA"
+          ],
+          "answer": 2,
+          "explain": "Logistic regression is a classification model that turns a weighted score into a probability with the sigmoid function."
+        },
+        {
+          "q": "What is the key difference between a random forest and gradient boosting?",
+          "options": [
+            "Random forests use one tree; boosting uses many",
+            "Forests train trees independently and average them; boosting trains trees in sequence, each fixing earlier errors",
+            "Boosting only works for regression",
+            "Forests cannot handle categorical data at all"
+          ],
+          "answer": 1,
+          "explain": "Random forests build trees in parallel on random samples (bagging) and vote/average. Boosting adds trees one after another, each fit to the remaining errors."
+        },
+        {
+          "q": "LightGBM is often faster than classic XGBoost on large datasets mainly because it…",
+          "options": [
+            "Uses neural networks instead of trees",
+            "Grows trees leaf-wise and bins feature values into histograms",
+            "Ignores half of the features randomly",
+            "Never uses gradients"
+          ],
+          "answer": 1,
+          "explain": "LightGBM grows the leaf with the biggest error reduction first and uses histogram binning (plus sampling tricks), which cuts computation and memory."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Fit a Line, Draw a Boundary",
+        "description": "Click/tap the plot to add points. Regression fits the best line live; Classification trains logistic regression by gradient descent."
+      }
+    },
+    {
+      "id": "ml-unsupervised",
+      "title": "Unsupervised Learning",
+      "summary": "Find hidden groups and simpler structure in data that has no labels.",
+      "duration": "14 min",
+      "simple": "In <b>unsupervised learning</b> there is no answer key — just raw data. The algorithm looks for structure by itself: groups of similar items (<b>clustering</b>) or a simpler way to describe the data with fewer numbers (<b>dimensionality reduction</b>).",
+      "analogy": "Imagine emptying a big box of mixed LEGO pieces on the floor with no instructions. You naturally start grouping them — by colour, by shape, by size. Nobody told you the groups; you discovered them. That is clustering.",
+      "concepts": [
+        {
+          "name": "Clustering (Introduction)",
+          "keywords": [
+            "clustering",
+            "cluster",
+            "unsupervised",
+            "grouping",
+            "segmentation",
+            "similarity",
+            "distance"
+          ],
+          "simple": "<b>Clustering</b> puts similar data points into the same group and different points into different groups. \"Similar\" usually means close together by some <b>distance</b> (like straight-line distance on a map). The algorithm is never told what the groups mean — humans interpret them afterwards.",
+          "example": "A coffee shop has 1,000 customers with two numbers each: visits per month and average spend. Clustering finds 3 groups: <b>daily commuters</b> (25 visits, $4), <b>weekend treaters</b> (4 visits, $12), and <b>rare visitors</b> (1 visit, $5). Now marketing can target each group differently.",
+          "realLife": "Customer segmentation in retail and banking, grouping similar news articles (Google News), organising photos by face, finding gene groups in biology, and grouping similar viewers so Netflix and Spotify can recommend what similar people enjoyed.",
+          "formula": "distance(a, b) = √((a₁ − b₁)² + (a₂ − b₂)²)   (Euclidean)"
+        },
+        {
+          "name": "K-Means",
+          "keywords": [
+            "k-means",
+            "kmeans",
+            "k means",
+            "centroid",
+            "elbow",
+            "inertia",
+            "wcss",
+            "k-means++"
+          ],
+          "simple": "<b>K-Means</b> splits data into <b>K</b> groups you choose in advance. It places K centre points (<b>centroids</b>), then repeats two steps until nothing changes: <b>(1) assign</b> every point to its nearest centroid, <b>(2) move</b> each centroid to the average of its points. It is fast and simple but likes round, similar-sized blobs.",
+          "example": "Points on a line: <code>1, 2, 3, 10, 11, 12</code>, K = 2, start centroids at 1 and 2.<br>• Assign: {1} and {2, 3, 10, 11, 12}. Move: centroids → 1 and 7.6.<br>• Assign: {1, 2, 3} (3 is closer to 1 than 7.6) and {10, 11, 12}. Move: → <b>2</b> and <b>11</b>.<br>• Assign again: nothing changes → done!<br>Pick K with the <b>elbow method</b>: plot total squared distance (inertia) vs K and look for the bend.",
+          "realLife": "Customer segments for marketing, compressing images by reducing them to K colours, grouping delivery addresses into zones for logistics, and grouping documents by topic.",
+          "formula": "minimize inertia = Σ over points of (distance to its centroid)²",
+          "code": "from sklearn.cluster import KMeans\n\nkm = KMeans(n_clusters=3, init=\"k-means++\", n_init=10, random_state=0)\nlabels = km.fit_predict(X)        # cluster id for each row\nprint(km.cluster_centers_)\nprint(km.inertia_)                # use for the elbow plot"
+        },
+        {
+          "name": "DBSCAN",
+          "keywords": [
+            "dbscan",
+            "density",
+            "density-based",
+            "eps",
+            "epsilon",
+            "minpts",
+            "min_samples",
+            "noise",
+            "outlier",
+            "core point"
+          ],
+          "simple": "<b>DBSCAN</b> finds clusters as <b>dense crowds</b> of points. A point is a <b>core point</b> if at least <b>minPts</b> points (counting itself) lie within distance <b>ε (eps)</b>. Core points that are close link up into one cluster; points near a cluster but not dense themselves are <b>border</b> points; lonely points are labelled <b>noise</b>. You don't choose K, and clusters can be any shape.",
+          "example": "eps = 1 km, minPts = 5. In a city map of coffee shops, downtown has 30 shops within 1 km of each other → one cluster. A suburb strip with 8 shops → another cluster. A single shop on a highway → <b>noise</b> (an outlier). K-Means would have forced that lonely shop into some cluster.",
+          "realLife": "Finding hotspots of crime or taxi pickups on maps (GPS data), detecting anomalies such as unusual network traffic or fraudulent transactions (they show up as noise), and grouping irregularly-shaped regions in satellite images.",
+          "code": "from sklearn.cluster import DBSCAN\n\ndb = DBSCAN(eps=0.5, min_samples=5).fit(X_scaled)\nlabels = db.labels_             # -1 means noise\nn_clusters = len(set(labels)) - (1 if -1 in labels else 0)\nprint(n_clusters, (labels == -1).sum(), \"noise points\")"
+        },
+        {
+          "name": "Dimensionality Reduction with PCA",
+          "keywords": [
+            "pca",
+            "principal component analysis",
+            "dimensionality reduction",
+            "principal component",
+            "variance",
+            "eigenvector",
+            "explained variance",
+            "compression"
+          ],
+          "simple": "<b>PCA (Principal Component Analysis)</b> finds new axes that capture the most <b>variation</b> (spread) in the data. The 1st principal component is the direction where data spreads the most, the 2nd is perpendicular with the next-most spread, and so on. Keep the top few and you describe the data with far fewer numbers while losing little information.",
+          "example": "People's <b>height</b> and <b>weight</b> are strongly related. PCA finds one direction, \"overall body size\", that explains, say, <b>92%</b> of the variation. Instead of 2 numbers per person you can store 1 and lose only 8%.<br>Same idea at scale: compress 784-pixel images of digits to 50 components and keep most of the detail.",
+          "realLife": "Visualising high-dimensional data in 2D, speeding up models by removing redundant features, compressing images, noise reduction, and \"eigenfaces\" in early face recognition. Genetics uses PCA to show population structure from thousands of DNA markers.",
+          "formula": "PCs = eigenvectors of the covariance matrix; explained variance of PCᵢ = λᵢ / Σλ",
+          "code": "from sklearn.decomposition import PCA\nfrom sklearn.preprocessing import StandardScaler\n\nX_s = StandardScaler().fit_transform(X)   # scale first!\npca = PCA(n_components=2)\nX_2d = pca.fit_transform(X_s)\nprint(pca.explained_variance_ratio_)      # e.g. [0.72, 0.18]"
+        }
+      ],
+      "howItWorks": [
+        "Gather unlabelled data and <b>scale</b> the features (distances are meaningless if one feature is in thousands).",
+        "Choose a method: K-Means (you pick K, round blobs), DBSCAN (density, finds noise, any shape) or PCA (fewer dimensions).",
+        "Run the algorithm and <b>inspect</b> the result: plot clusters, check inertia/silhouette, or explained variance.",
+        "<b>Interpret</b>: give each cluster a human meaning (\"bargain hunters\") or use PCA features in a downstream model."
+      ],
+      "takeaways": [
+        "Unsupervised learning finds structure in data without labels.",
+        "K-Means: you choose K; it alternates “assign to nearest centroid” and “move centroid to the mean” until stable. Best for round blobs.",
+        "DBSCAN: groups dense regions using eps and minPts, finds any shape, and labels outliers as noise — no K needed.",
+        "PCA: rotates data onto directions of maximum variance so you can keep fewer dimensions with little information loss.",
+        "Always scale features first — clustering and PCA depend on distances and variances."
+      ],
+      "quiz": [
+        {
+          "q": "In K-Means, what happens in the “update” step of each iteration?",
+          "options": [
+            "Each point picks a random cluster",
+            "Each centroid moves to the average position of the points assigned to it",
+            "K is increased by one",
+            "Noise points are removed"
+          ],
+          "answer": 1,
+          "explain": "K-Means alternates: assign points to the nearest centroid, then move each centroid to the mean of its assigned points."
+        },
+        {
+          "q": "Your GPS data has oddly shaped hotspots and some random stray points. Which algorithm suits it best?",
+          "options": [
+            "K-Means with K = 2",
+            "Linear regression",
+            "DBSCAN",
+            "One-hot encoding"
+          ],
+          "answer": 2,
+          "explain": "DBSCAN finds clusters of any shape based on density and marks isolated points as noise."
+        },
+        {
+          "q": "PCA reports explained variance ratios of [0.90, 0.07, 0.03]. What does that tell you?",
+          "options": [
+            "The data has exactly 3 clusters",
+            "Keeping just the first component retains about 90% of the variation",
+            "The model is 90% accurate",
+            "The third feature is the most important original column"
+          ],
+          "answer": 1,
+          "explain": "The first principal component captures 90% of the spread, so projecting onto it alone keeps most of the information."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Clustering & PCA Playground",
+        "description": "Step through K-Means, tune DBSCAN’s eps and minPts, or reveal the principal axes. Tap the plot to add points."
+      }
+    },
+    {
+      "id": "ml-evaluation",
+      "title": "Model Evaluation & Tuning",
+      "summary": "Measure how good a model really is, pick the right metric, and tune its settings.",
+      "duration": "18 min",
+      "simple": "A model that scores well on data it has already seen may still fail on new data. <b>Evaluation</b> means testing on <em>unseen</em> data with the <b>right metric</b> for the job (accuracy alone can lie). <b>Tuning</b> means trying different model settings (hyperparameters) to find the ones that generalize best.",
+      "analogy": "A student who memorizes last year's exam answers gets 100% on that paper but fails a new one. A good teacher tests with <em>new</em> questions (test set), uses several mini-tests (cross-validation), and grades on what matters — for a doctor, missing a disease is worse than a false alarm.",
+      "concepts": [
+        {
+          "name": "Bias-Variance Tradeoff",
+          "keywords": [
+            "bias",
+            "variance",
+            "bias-variance",
+            "tradeoff",
+            "underfitting",
+            "overfitting",
+            "underfit",
+            "overfit",
+            "generalization",
+            "complexity"
+          ],
+          "simple": "<b>Bias</b> = error from a model that is too simple and misses the pattern (<b>underfitting</b>). <b>Variance</b> = error from a model so flexible it memorizes noise in the training data (<b>overfitting</b>). Making a model more complex lowers bias but raises variance; the sweet spot gives the lowest error on <em>new</em> data.",
+          "example": "Fitting a wavy pattern with 14 noisy points:<br>• Straight line (degree 1): train error 0.55, test error 0.60 → <b>underfit</b> (high bias).<br>• Degree 4 curve: train 0.22, test 0.27 → <b>good fit</b>.<br>• Degree 12 curve: train 0.05, test 2.1 → <b>overfit</b> (high variance) — it wiggles through every point.<br><em>Signature of overfitting:</em> low training error, much higher test error.",
+          "realLife": "Every ML project battles this. Fixes for overfitting: more data, simpler model, regularization (L1/L2), dropout in neural nets, early stopping, limiting tree depth. Fixes for underfitting: more features, more complex model, less regularization.",
+          "formula": "Expected error = Bias² + Variance + irreducible noise"
+        },
+        {
+          "name": "Cross-Validation (k-fold)",
+          "keywords": [
+            "cross-validation",
+            "cross validation",
+            "k-fold",
+            "kfold",
+            "folds",
+            "validation",
+            "stratified",
+            "cv"
+          ],
+          "simple": "Instead of a single train/test split (which could be lucky or unlucky), <b>k-fold cross-validation</b> splits the training data into k equal parts (folds). It trains k times, each time holding out a different fold for validation, then averages the k scores. You get a more reliable estimate and see how stable the model is.",
+          "example": "1,000 emails, 5-fold CV → 5 folds of 200.<br>Round 1: train on folds 2–5, test on fold 1 → 0.82<br>Rounds 2–5 → 0.85, 0.80, 0.84, 0.83<br>Average = <b>0.828</b>, spread ±0.02 → stable model. <b>Stratified</b> k-fold keeps the spam/not-spam ratio the same in every fold; for time data use time-ordered splits instead.",
+          "realLife": "Standard practice for model selection in scikit-learn, Kaggle and industry, especially with small or medium datasets (medical studies, credit risk). Also the engine behind grid search for hyperparameter tuning.",
+          "code": "from sklearn.model_selection import cross_val_score, StratifiedKFold\nfrom sklearn.ensemble import RandomForestClassifier\n\ncv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=cv, scoring=\"f1\")\nprint(scores.mean(), scores.std())"
+        },
+        {
+          "name": "Precision",
+          "keywords": [
+            "precision",
+            "false positive",
+            "positive predictive value",
+            "ppv",
+            "confusion matrix",
+            "tp",
+            "fp"
+          ],
+          "simple": "<b>Precision</b> answers: <em>\"Of everything the model flagged as positive, how much was really positive?\"</em> High precision = few false alarms. It matters when a false positive is costly.",
+          "example": "Spam filter checks 100 emails (20 are spam). It flags 18; 15 are truly spam (<b>TP = 15</b>), 3 are real emails wrongly flagged (<b>FP = 3</b>).<br>Precision = 15 / (15 + 3) = <b>0.83</b>. So 17% of the \"spam\" folder is actually good mail — maybe your job offer!",
+          "realLife": "Email spam filters (don't hide important mail), YouTube/Instagram content moderation (don't wrongly ban creators), recommending products (each bad suggestion costs trust), and legal document review.",
+          "formula": "Precision = TP / (TP + FP)"
+        },
+        {
+          "name": "Recall",
+          "keywords": [
+            "recall",
+            "sensitivity",
+            "true positive rate",
+            "tpr",
+            "false negative",
+            "fn",
+            "hit rate"
+          ],
+          "simple": "<b>Recall</b> (also called sensitivity or true positive rate) answers: <em>\"Of all the real positives out there, how many did the model catch?\"</em> High recall = few misses. It matters when missing a positive is dangerous.",
+          "example": "Same spam filter: 20 spam emails exist, it caught 15 (<b>TP = 15</b>) and missed 5 (<b>FN = 5</b>).<br>Recall = 15 / (15 + 5) = <b>0.75</b> — one in four spam emails still reaches the inbox.<br><b>Tradeoff:</b> lowering the threshold catches more spam (recall ↑) but flags more good mail (precision ↓).",
+          "realLife": "Cancer screening and COVID tests (missing a sick patient is worse than a re-test), bank fraud detection (a missed fraud costs real money), and airport security screening.",
+          "formula": "Recall = TP / (TP + FN)"
+        },
+        {
+          "name": "F1-Score",
+          "keywords": [
+            "f1",
+            "f1-score",
+            "f1 score",
+            "f-score",
+            "harmonic mean",
+            "imbalanced"
+          ],
+          "simple": "<b>F1</b> combines precision and recall into one number using the <b>harmonic mean</b>, which is high only when <em>both</em> are high. It is much more honest than accuracy when classes are imbalanced (e.g. 1% fraud).",
+          "example": "Precision 0.83, recall 0.75 → F1 = 2 × 0.83 × 0.75 / (0.83 + 0.75) ≈ <b>0.79</b>.<br>Why not accuracy? If only 1 in 100 transactions is fraud, a model that always says \"not fraud\" is <b>99% accurate</b> but has recall 0 and F1 0 — useless.",
+          "realLife": "Fraud and anomaly detection, rare-disease detection, search and information extraction (finding names in text), and many Kaggle leaderboards for imbalanced problems.",
+          "formula": "F1 = 2 · Precision · Recall / (Precision + Recall)",
+          "code": "from sklearn.metrics import precision_score, recall_score, f1_score, confusion_matrix\n\nprint(confusion_matrix(y_true, y_pred))  # [[TN, FP], [FN, TP]]\nprint(precision_score(y_true, y_pred))\nprint(recall_score(y_true, y_pred))\nprint(f1_score(y_true, y_pred))"
+        },
+        {
+          "name": "ROC-AUC",
+          "keywords": [
+            "roc",
+            "auc",
+            "roc-auc",
+            "roc curve",
+            "area under curve",
+            "threshold",
+            "false positive rate",
+            "fpr",
+            "tpr"
+          ],
+          "simple": "Most classifiers output a score, and you choose a <b>threshold</b> to say \"positive\". The <b>ROC curve</b> plots the true positive rate (recall) against the false positive rate for <em>every</em> threshold. <b>AUC</b> (area under that curve) sums it up in one number: 1.0 = perfect, 0.5 = random guessing. AUC equals the chance that a random positive gets a higher score than a random negative.",
+          "example": "A fraud model has AUC = <b>0.92</b>: pick one fraud and one normal transaction at random — 92% of the time the fraud gets the higher risk score.<br>At threshold 0.7 it might have TPR 0.80 and FPR 0.10; at threshold 0.3, TPR 0.95 but FPR 0.40. The bank chooses the point that fits its cost of false alarms.",
+          "realLife": "Comparing credit-scoring and fraud models at banks, medical diagnostic tests (choosing a cut-off for a blood marker), and ad click models. Threshold-independent, so it's great for comparing models before deciding on a cut-off.",
+          "formula": "TPR = TP / (TP + FN)   ·   FPR = FP / (FP + TN)   ·   AUC = area under TPR-vs-FPR curve",
+          "code": "from sklearn.metrics import roc_auc_score, roc_curve\n\nprobs = model.predict_proba(X_test)[:, 1]\nprint(roc_auc_score(y_test, probs))\nfpr, tpr, thresholds = roc_curve(y_test, probs)"
+        },
+        {
+          "name": "RMSE",
+          "keywords": [
+            "rmse",
+            "root mean squared error",
+            "mse",
+            "mae",
+            "regression metric",
+            "error"
+          ],
+          "simple": "<b>RMSE (Root Mean Squared Error)</b> is the go-to metric for <b>regression</b>. Square each error, average them, then take the square root to return to the original units. It reads as \"typical size of a prediction error\", and punishes big mistakes more than small ones.",
+          "example": "Predicted vs actual house prices ($k): errors are <b>+2, −1, +3</b>.<br>Squares: 4, 1, 9 → mean = 14/3 = 4.67 → √4.67 ≈ <b>2.16</b>.<br>So predictions are typically off by about $2.16k. (MAE, the plain average of |errors|, would be 2.0.)",
+          "realLife": "Zillow's Zestimate accuracy, energy demand forecasting for power grids, delivery-time prediction (Uber Eats, DoorDash), weather forecasting, and the Netflix Prize, which was judged on RMSE of predicted movie ratings.",
+          "formula": "RMSE = √( (1/n) Σ (yᵢ − ŷᵢ)² )",
+          "code": "import numpy as np\nfrom sklearn.metrics import mean_squared_error\n\ny_true = [300, 250, 410]\ny_pred = [302, 249, 413]\nprint(np.sqrt(mean_squared_error(y_true, y_pred)))  # ~2.16"
+        },
+        {
+          "name": "Hyperparameter Tuning",
+          "keywords": [
+            "hyperparameter",
+            "hyperparameters",
+            "tuning",
+            "grid search",
+            "random search",
+            "bayesian optimization",
+            "optuna",
+            "gridsearchcv",
+            "randomizedsearchcv"
+          ],
+          "simple": "<b>Hyperparameters</b> are settings you choose <em>before</em> training (tree depth, number of trees, learning rate, K in K-Means), unlike parameters the model learns itself. Tuning tries different settings, scores each with cross-validation, and keeps the best.<br>• <b>Grid search</b>: try every combination in a grid. Thorough but slow.<br>• <b>Random search</b>: try random combinations. Often finds good settings much faster.<br>• <b>Bayesian optimization</b>: learns from past trials which areas look promising and samples there next. Smartest use of a limited budget.",
+          "example": "Tuning a random forest: <code>max_depth ∈ {3, 5, 10, None}</code> × <code>n_estimators ∈ {100, 300, 500}</code> = 12 combos. With 5-fold CV, grid search trains 12 × 5 = <b>60 models</b>. Random search might test 8 random combos (40 models). Bayesian (e.g. Optuna) might reach the best score in ~20 trials even with 6 hyperparameters.",
+          "realLife": "Every production model gets tuned: Kaggle competitors, AutoML tools (Google Vertex AI, AWS SageMaker automatic model tuning), and Optuna/Hyperopt in industry pipelines. Bayesian methods also tune expensive deep learning models.",
+          "code": "from sklearn.model_selection import GridSearchCV, RandomizedSearchCV\nfrom sklearn.ensemble import RandomForestClassifier\n\ngrid = {\"max_depth\": [3, 5, 10, None], \"n_estimators\": [100, 300, 500]}\ngs = GridSearchCV(RandomForestClassifier(), grid, cv=5, scoring=\"f1\")\ngs.fit(X_train, y_train)\nprint(gs.best_params_, gs.best_score_)\n\nrs = RandomizedSearchCV(RandomForestClassifier(), grid, n_iter=8, cv=5)"
+        }
+      ],
+      "howItWorks": [
+        "Hold out a <b>test set</b> you never touch until the very end.",
+        "On the training set, use <b>cross-validation</b> to compare models and hyperparameters fairly.",
+        "Pick metrics that match the business cost: <b>precision</b> if false alarms hurt, <b>recall</b> if misses hurt, <b>F1/ROC-AUC</b> for imbalanced classes, <b>RMSE</b> for numbers.",
+        "Watch train vs validation error to diagnose <b>underfitting</b> (both high) or <b>overfitting</b> (big gap).",
+        "Tune with grid, random or Bayesian search, choose the decision threshold, then report the final score once on the test set."
+      ],
+      "takeaways": [
+        "Always judge a model on data it has never seen; use k-fold cross-validation for a stable estimate.",
+        "Accuracy can lie on imbalanced data — use precision (few false alarms), recall (few misses) and F1.",
+        "The decision threshold trades precision against recall; ROC-AUC measures quality across all thresholds.",
+        "RMSE is the typical size of a regression error, in the target’s units.",
+        "Low train error + high test error = overfitting; both high = underfitting. Tune hyperparameters with grid, random or Bayesian search."
+      ],
+      "quiz": [
+        {
+          "q": "A cancer screening model must miss as few sick patients as possible. Which metric should you prioritize?",
+          "options": [
+            "Precision",
+            "Recall",
+            "Accuracy",
+            "RMSE"
+          ],
+          "answer": 1,
+          "explain": "Recall = TP / (TP + FN) measures how many real positives are caught. Missing a sick patient (a false negative) is the costly error here."
+        },
+        {
+          "q": "Your model has 2% training error but 25% test error. What is most likely happening?",
+          "options": [
+            "Underfitting (high bias)",
+            "Perfect generalization",
+            "Overfitting (high variance)",
+            "Data has no labels"
+          ],
+          "answer": 2,
+          "explain": "A large gap between low training error and high test error means the model memorized the training data — classic overfitting."
+        },
+        {
+          "q": "A fraud filter flags 50 transactions; 40 are truly fraud. There were 80 frauds in total. What are precision and recall?",
+          "options": [
+            "Precision 0.80, Recall 0.50",
+            "Precision 0.50, Recall 0.80",
+            "Precision 0.40, Recall 0.80",
+            "Precision 0.80, Recall 0.80"
+          ],
+          "answer": 0,
+          "explain": "Precision = 40 / 50 = 0.80 (of flagged, how many were fraud). Recall = 40 / 80 = 0.50 (of all frauds, how many were caught)."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Spam Detector Threshold & Overfitting Explorer",
+        "description": "Slide the threshold to trade precision for recall and watch the confusion matrix and ROC point move. Then change polynomial degree to see under- and overfitting."
+      }
+    }
+  ]
+}

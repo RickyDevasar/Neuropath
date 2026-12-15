@@ -1,0 +1,583 @@
+{
+  "id": "nlp",
+  "num": "03",
+  "title": "NLP & Transformers",
+  "short": "NLP",
+  "tagline": "Learn how machines read text — from tokens and embeddings to the Transformers behind ChatGPT, BERT and Google Translate.",
+  "hue": 38,
+  "widgetFile": "m3-nlp.js",
+  "lessons": [
+    {
+      "id": "nlp-tokenization",
+      "title": "Text Representation & Tokenization",
+      "summary": "How raw text is chopped into tokens and turned into numbers a model can use.",
+      "duration": "14 min",
+      "simple": "Computers cannot read letters — they only understand numbers. So before any AI can work with text, we <b>cut the text into small pieces called tokens</b> and give each piece a number. Then we can count words or score how important they are.",
+      "analogy": "Think of LEGO. A sentence is a finished LEGO house. Tokenization breaks it back into standard bricks (tokens). With a fixed box of brick types (the <b>vocabulary</b>), you can build almost any house — even ones you have never seen before.",
+      "concepts": [
+        {
+          "name": "Tokenization basics",
+          "keywords": [
+            "token",
+            "tokenization",
+            "tokenizer",
+            "vocabulary",
+            "split",
+            "tokens"
+          ],
+          "simple": "A <b>token</b> is one piece of text: a word, part of a word, a character, or punctuation. A <b>tokenizer</b> splits text into tokens and maps each token to an ID number from a fixed list called the <b>vocabulary</b>.",
+          "example": "\"I love AI!\" → word tokens: <code>[\"I\", \"love\", \"AI\", \"!\"]</code> → IDs like <code>[40, 1842, 9552, 0]</code>. Character tokens would be 10 pieces: I, ␣, l, o, v, e, ␣, A, I, !",
+          "realLife": "Every chatbot (ChatGPT, Gemini, Claude) tokenizes your message first. API pricing and \"context window\" limits are measured in <b>tokens</b> — roughly ¾ of an English word per token.",
+          "code": "import tiktoken\nenc = tiktoken.get_encoding(\"cl100k_base\")\nids = enc.encode(\"I love AI!\")\nprint(ids)                 # list of token IDs\nprint([enc.decode([i]) for i in ids])"
+        },
+        {
+          "name": "BPE (Byte-Pair Encoding)",
+          "keywords": [
+            "bpe",
+            "byte pair",
+            "byte-pair",
+            "merge",
+            "subword",
+            "gpt tokenizer"
+          ],
+          "simple": "BPE builds a <b>subword</b> vocabulary. Start with single characters. Find the pair of symbols that appears together most often and <b>merge</b> it into a new symbol. Repeat thousands of times. Common words become one token; rare words split into known pieces.",
+          "example": "Corpus: \"low lower lowest\". Most frequent pair is <code>l+o</code> → \"lo\", then <code>lo+w</code> → \"low\". Now \"lowest\" = <code>low + e + s + t</code>, and later merges might give <code>low + est</code>.",
+          "realLife": "GPT-2/3/4, Llama 3 and RoBERTa use BPE (often byte-level BPE, so <b>any</b> text — emojis, code, Hindi — can be encoded with no \"unknown\" token).",
+          "formula": "repeat: (a, b) = most frequent adjacent pair → replace every \"a b\" with new symbol \"ab\""
+        },
+        {
+          "name": "WordPiece",
+          "keywords": [
+            "wordpiece",
+            "word piece",
+            "##",
+            "bert tokenizer",
+            "subword"
+          ],
+          "simple": "WordPiece is a cousin of BPE made by Google. It picks merges that most increase the <b>likelihood</b> of the training data (not just the raw count). Pieces that continue a word are marked with <code>##</code>.",
+          "example": "\"unhappiness\" → <code>[\"un\", \"##happi\", \"##ness\"]</code>. \"playing\" → <code>[\"play\", \"##ing\"]</code>. The <code>##</code> means \"glue me to the previous piece\".",
+          "realLife": "<b>BERT</b>, DistilBERT and ELECTRA use WordPiece — so Google Search's BERT-based ranking sees your query as WordPiece tokens.",
+          "code": "from transformers import AutoTokenizer\ntok = AutoTokenizer.from_pretrained(\"bert-base-uncased\")\nprint(tok.tokenize(\"unhappiness while playing\"))\n# ['un', '##hap', '##pi', '##ness', 'while', 'playing']"
+        },
+        {
+          "name": "SentencePiece",
+          "keywords": [
+            "sentencepiece",
+            "sentence piece",
+            "unigram",
+            "t5 tokenizer",
+            "multilingual"
+          ],
+          "simple": "SentencePiece treats text as a raw stream of characters <b>including spaces</b> (shown as <code>▁</code>). It does not need a language-specific word splitter, so it works for languages without spaces like Japanese or Chinese. It can train BPE or a \"Unigram\" model.",
+          "example": "\"Hello world\" → <code>[\"▁Hello\", \"▁world\"]</code>. Because the space is part of the token, decoding is perfectly reversible: just replace ▁ with a space.",
+          "realLife": "Used by <b>T5</b>, ALBERT, XLNet, mT5, Gemma and Llama 2 — great for multilingual products such as Google Translate-style systems."
+        },
+        {
+          "name": "Lemmatization (vs stemming)",
+          "keywords": [
+            "lemmatization",
+            "lemma",
+            "stemming",
+            "stem",
+            "porter",
+            "normalization"
+          ],
+          "simple": "<b>Stemming</b> chops word endings with crude rules (fast, sometimes makes non-words). <b>Lemmatization</b> uses a dictionary and grammar to return the real base word, called the <b>lemma</b>.",
+          "example": "\"studies\" → stem: <code>studi</code>, lemma: <code>study</code>. \"better\" → stem: <code>better</code>, lemma (as adjective): <code>good</code>. \"running\" → both give <code>run</code>.",
+          "realLife": "Classic search engines and e-commerce search (e.g. Elasticsearch analyzers) normalize \"shoes\"/\"shoe\" so both match. Modern transformers usually skip this and rely on subword tokens.",
+          "code": "import nltk\nfrom nltk.stem import PorterStemmer, WordNetLemmatizer\nnltk.download(\"wordnet\")\nprint(PorterStemmer().stem(\"studies\"))               # studi\nprint(WordNetLemmatizer().lemmatize(\"studies\"))      # study\nprint(WordNetLemmatizer().lemmatize(\"better\", \"a\"))  # good"
+        },
+        {
+          "name": "Bag-of-Words",
+          "keywords": [
+            "bag of words",
+            "bow",
+            "countvectorizer",
+            "word count",
+            "count vector"
+          ],
+          "simple": "Bag-of-Words (BoW) turns a document into a list of <b>word counts</b>. It ignores word order completely — like dumping all words into a bag and counting them.",
+          "example": "Vocabulary = [cat, dog, sat]. \"cat sat, cat ran\" → <code>[2, 0, 1]</code>. Note \"dog bites man\" and \"man bites dog\" get the <b>same</b> vector — order is lost.",
+          "realLife": "Early spam filters (Gmail's early days, SpamAssassin) and simple sentiment classifiers used BoW with Naive Bayes. Still a strong, cheap baseline.",
+          "code": "from sklearn.feature_extraction.text import CountVectorizer\ndocs = [\"the cat sat\", \"the dog sat\", \"the cat ran\"]\ncv = CountVectorizer()\nX = cv.fit_transform(docs)\nprint(cv.get_feature_names_out())\nprint(X.toarray())"
+        },
+        {
+          "name": "TF-IDF",
+          "keywords": [
+            "tf-idf",
+            "tfidf",
+            "term frequency",
+            "inverse document frequency",
+            "idf"
+          ],
+          "simple": "TF-IDF scores how <b>important</b> a word is to one document. <b>TF</b> (term frequency): how often it appears in this document. <b>IDF</b> (inverse document frequency): how rare it is across all documents. Words like \"the\" appear everywhere, so they score near zero.",
+          "example": "3 docs. \"pizza\" appears 2 times in a 10-word doc and only in 1 of 3 docs: TF = 2/10 = 0.2, IDF = ln(3/1) ≈ 1.10, TF-IDF ≈ 0.22. \"the\" is in all 3 docs: IDF = ln(3/3) = 0 → score 0.",
+          "realLife": "Search engines (Lucene/Elasticsearch's BM25 is a refined TF-IDF), keyword extraction, document clustering, and quick \"similar articles\" features in news sites.",
+          "formula": "tfidf(t, d) = (count of t in d / words in d) × ln(N / number of docs containing t)",
+          "code": "from sklearn.feature_extraction.text import TfidfVectorizer\ndocs = [\"I love pizza\", \"I love pasta\", \"pizza pizza party\"]\ntv = TfidfVectorizer()\nX = tv.fit_transform(docs)\nprint(dict(zip(tv.get_feature_names_out(), X.toarray()[2].round(2))))"
+        }
+      ],
+      "howItWorks": [
+        "Clean the text (optional: lowercase, remove extra spaces).",
+        "Split it into tokens (word, character, or subword like BPE / WordPiece).",
+        "Map each token to an ID from the vocabulary.",
+        "Represent the document as numbers: counts (BoW), weights (TF-IDF), or learned embeddings (next lesson)."
+      ],
+      "takeaways": [
+        "Models read numbers, so text is split into tokens and mapped to IDs.",
+        "Subword tokenizers (BPE, WordPiece, SentencePiece) balance vocabulary size and never get stuck on new words.",
+        "Lemmatization returns real dictionary words; stemming just chops endings.",
+        "Bag-of-Words counts words and loses order; TF-IDF down-weights words that appear everywhere."
+      ],
+      "quiz": [
+        {
+          "q": "Why do modern models like GPT and BERT use subword tokens?",
+          "options": [
+            "They are always one character long",
+            "They keep the vocabulary manageable while still handling rare or new words",
+            "They remove all punctuation",
+            "They make every sentence the same length"
+          ],
+          "answer": 1,
+          "explain": "Subwords let common words be single tokens while rare words split into known pieces, so nothing is truly \"unknown\"."
+        },
+        {
+          "q": "A word appears in every document of your collection. Its IDF (ln(N/df)) is…",
+          "options": [
+            "Very large",
+            "1",
+            "0",
+            "Negative"
+          ],
+          "answer": 2,
+          "explain": "df = N, so ln(N/N) = ln(1) = 0 — words that are everywhere carry no distinguishing information."
+        },
+        {
+          "q": "Lemmatizing \"studies\" gives…",
+          "options": [
+            "studi",
+            "study",
+            "studies",
+            "stud"
+          ],
+          "answer": 1,
+          "explain": "Lemmatization uses a dictionary to return the real base word \"study\"; a stemmer might output \"studi\"."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Tokenizer & TF-IDF Explorer",
+        "description": "Type any text and switch tokenizers; then edit the 3 documents to see Bag-of-Words and TF-IDF update live."
+      }
+    },
+    {
+      "id": "nlp-embeddings",
+      "title": "Embeddings & Vector Space",
+      "summary": "How words become points in space where distance means meaning.",
+      "duration": "13 min",
+      "simple": "An <b>embedding</b> turns a word (or sentence) into a list of numbers — a point in space. Words with similar meanings land close together. Then \"how similar are these two words?\" becomes simple math.",
+      "analogy": "Imagine a supermarket map. Apples sit near bananas, shampoo near soap, and chips far from both. You can find \"things like X\" just by looking nearby. Embeddings are a map like this for words — but with hundreds of directions instead of 2.",
+      "concepts": [
+        {
+          "name": "What is an embedding",
+          "keywords": [
+            "embedding",
+            "embeddings",
+            "vector",
+            "dense vector",
+            "representation",
+            "latent"
+          ],
+          "simple": "An embedding is a <b>dense vector</b> (a short list of real numbers, e.g. 300 or 768 of them) learned so that items used in similar ways get similar vectors. Each direction loosely captures some trait (royalty, food, size…).",
+          "example": "Toy 2-D embeddings: <code>king = [-4.0, 1.8]</code>, <code>queen = [-3.2, 2.9]</code>, <code>apple = [2.2, 2.6]</code>. King and queen point in nearly the same direction; apple points elsewhere.",
+          "realLife": "<b>Semantic search</b> (Google, Spotify, Notion AI), recommendations (YouTube, Amazon \"customers also bought\") and RAG chatbots all store embeddings in vector databases like Pinecone or FAISS.",
+          "code": "from sentence_transformers import SentenceTransformer\nmodel = SentenceTransformer(\"all-MiniLM-L6-v2\")\nvecs = model.encode([\"I love dogs\", \"Puppies are great\", \"Tax forms\"])\nprint(vecs.shape)   # (3, 384)"
+        },
+        {
+          "name": "Word2Vec",
+          "keywords": [
+            "word2vec",
+            "skip-gram",
+            "skipgram",
+            "cbow",
+            "mikolov"
+          ],
+          "simple": "Word2Vec (Google, 2013) learns embeddings by playing a guessing game: predict a word from its neighbors (<b>CBOW</b>) or predict the neighbors from a word (<b>Skip-gram</b>). \"You shall know a word by the company it keeps.\"",
+          "example": "In \"the <b>cat</b> sat on the mat\" and \"the <b>dog</b> sat on the rug\", cat and dog share neighbors (the, sat, on), so they end up with similar vectors. Famous result: <code>king − man + woman ≈ queen</code>.",
+          "realLife": "Used for product recommendations (Airbnb \"listing embeddings\", Spotify song embeddings from playlists) and as features in early NLP systems.",
+          "code": "from gensim.models import Word2Vec\nsents = [[\"the\",\"cat\",\"sat\"], [\"the\",\"dog\",\"sat\"]]\nm = Word2Vec(sents, vector_size=50, window=2, min_count=1, sg=1)\nprint(m.wv.most_similar(\"cat\", topn=2))"
+        },
+        {
+          "name": "GloVe",
+          "keywords": [
+            "glove",
+            "global vectors",
+            "co-occurrence",
+            "stanford"
+          ],
+          "simple": "GloVe (Stanford, 2014) builds a giant table counting how often each pair of words appears near each other in a corpus, then learns vectors whose dot products match the <b>log of those co-occurrence counts</b>.",
+          "example": "\"ice\" co-occurs often with \"solid\", \"steam\" with \"gas\"; both co-occur with \"water\". GloVe captures these ratios, so ice and steam share a \"water\" direction but differ on the solid/gas direction.",
+          "realLife": "Pre-trained GloVe vectors (Wikipedia, Common Crawl) were the default starting point for text classifiers and chatbots before BERT, and are still used in lightweight apps.",
+          "formula": "wᵢ · w̃ⱼ + bᵢ + b̃ⱼ ≈ log(Xᵢⱼ)   (Xᵢⱼ = co-occurrence count)"
+        },
+        {
+          "name": "Static vs Contextual Embeddings",
+          "keywords": [
+            "static",
+            "contextual",
+            "context",
+            "elmo",
+            "polysemy",
+            "bank"
+          ],
+          "simple": "<b>Static</b> embeddings (Word2Vec, GloVe) give a word <b>one</b> vector forever. <b>Contextual</b> embeddings (ELMo, BERT, GPT) compute a new vector for each occurrence based on the surrounding sentence.",
+          "example": "\"I sat by the river <b>bank</b>\" vs \"I deposited cash at the <b>bank</b>\". Static: same vector for both. Contextual (BERT): the first is near \"shore\", the second near \"money\".",
+          "realLife": "Google Search (BERT, 2019) improved understanding of queries like \"can you get medicine for someone pharmacy\" because words get meaning from context."
+        },
+        {
+          "name": "Cosine Similarity",
+          "keywords": [
+            "cosine",
+            "cosine similarity",
+            "similarity",
+            "angle",
+            "nearest neighbor"
+          ],
+          "simple": "Cosine similarity measures the <b>angle</b> between two vectors, ignoring their length. 1 = same direction (very similar), 0 = at right angles (unrelated), −1 = opposite.",
+          "example": "A = [3, 4], B = [6, 8]: same direction → cos = 1. A = [1, 0], B = [0, 1]: 90° → cos = 0. A = [1, 2], B = [2, 1]: (2+2)/(√5·√5) = 4/5 = <b>0.8</b>.",
+          "realLife": "The standard score in semantic search and RAG: your question's embedding is compared with millions of document embeddings and the highest cosine wins. Also used in duplicate-question detection (Quora, Stack Overflow).",
+          "formula": "cos(θ) = (A · B) / (‖A‖ × ‖B‖)",
+          "code": "import numpy as np\na, b = np.array([1, 2]), np.array([2, 1])\ncos = a @ b / (np.linalg.norm(a) * np.linalg.norm(b))\nprint(round(cos, 2))   # 0.8"
+        },
+        {
+          "name": "Dot Product",
+          "keywords": [
+            "dot product",
+            "inner product",
+            "dot",
+            "scalar product"
+          ],
+          "simple": "The dot product multiplies matching numbers and adds them up. It is large when vectors point the same way <b>and</b> are long. Cosine similarity is just the dot product of the two vectors after scaling each to length 1.",
+          "example": "[1, 2] · [3, 4] = 1×3 + 2×4 = <b>11</b>. [1, 0] · [0, 5] = 0 (perpendicular). [2, 1] · [−2, −1] = −5 (opposite).",
+          "realLife": "Attention in transformers is built from dot products (query · key). Recommender systems score user·item vectors with dot products (Netflix-style matrix factorization).",
+          "formula": "A · B = Σ aᵢbᵢ = ‖A‖ ‖B‖ cos(θ)"
+        }
+      ],
+      "howItWorks": [
+        "Collect lots of text.",
+        "Train a model to predict words from their context (Word2Vec) or fit co-occurrence statistics (GloVe) — or use a transformer for contextual vectors.",
+        "Each word/sentence becomes a vector of numbers.",
+        "Compare vectors with cosine similarity or dot product to find meaning-based matches."
+      ],
+      "takeaways": [
+        "Embeddings turn words into vectors so meaning becomes geometry.",
+        "Word2Vec and GloVe give one static vector per word; BERT/GPT give contextual vectors.",
+        "Cosine similarity compares direction only; the dot product also grows with length.",
+        "Analogies like king − man + woman ≈ queen work because relationships become consistent directions."
+      ],
+      "quiz": [
+        {
+          "q": "Two vectors are at 90° to each other. Their cosine similarity is…",
+          "options": [
+            "1",
+            "0",
+            "−1",
+            "0.5"
+          ],
+          "answer": 1,
+          "explain": "cos(90°) = 0, meaning the vectors are unrelated (their dot product is 0)."
+        },
+        {
+          "q": "What is [1, 2] · [3, 4]?",
+          "options": [
+            "10",
+            "11",
+            "14",
+            "7"
+          ],
+          "answer": 1,
+          "explain": "1×3 + 2×4 = 3 + 8 = 11."
+        },
+        {
+          "q": "Why can BERT tell \"river bank\" from \"money bank\" but GloVe cannot?",
+          "options": [
+            "BERT has a bigger vocabulary",
+            "BERT produces contextual embeddings that depend on surrounding words",
+            "GloVe ignores the word \"bank\"",
+            "GloVe only works for French"
+          ],
+          "answer": 1,
+          "explain": "GloVe assigns one static vector per word; BERT recomputes each word's vector from its sentence."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Vector Playground & Word Map",
+        "description": "Drag the vector tips to see dot product and cosine change; then click words on the map to find their nearest neighbors and try analogies."
+      }
+    },
+    {
+      "id": "nlp-transformer",
+      "title": "Transformer Architecture",
+      "summary": "How self-attention lets every word look at every other word — the engine behind ChatGPT.",
+      "duration": "16 min",
+      "simple": "A <b>Transformer</b> is a neural network that reads all words of a sentence <b>at once</b> and lets each word \"pay attention\" to the other words that help explain it. Stacking many attention + feed-forward layers gives models like BERT and GPT.",
+      "analogy": "Picture a group chat. Each word posts a <b>question</b> (\"who am I about?\"), wears a <b>name tag</b> describing itself, and holds some <b>information</b>. Every word reads all name tags, decides whose info is relevant, and blends that info into its own understanding. That is self-attention.",
+      "concepts": [
+        {
+          "name": "Self-Attention (Query, Key, Value)",
+          "keywords": [
+            "attention",
+            "self-attention",
+            "self attention",
+            "query",
+            "key",
+            "value",
+            "qkv"
+          ],
+          "simple": "Each word vector is multiplied by three learned matrices to make a <b>Query</b> (what I am looking for), a <b>Key</b> (what I contain) and a <b>Value</b> (what I will share). A word's Query is compared with every Key; high matches mean that word's Value gets mixed in more.",
+          "example": "In \"The animal didn't cross the street because <b>it</b> was too tired\", the query for \"it\" matches the key for \"animal\" strongly, so the new vector for \"it\" is mostly animal-information (e.g. 0.6 animal, 0.2 street, 0.2 others).",
+          "realLife": "Every modern language model (ChatGPT, Gemini, Claude, Llama), Google Translate, and even image models (Vision Transformers) and AlphaFold use self-attention."
+        },
+        {
+          "name": "Scaled Dot-Product Attention formula",
+          "keywords": [
+            "scaled dot-product",
+            "softmax",
+            "attention formula",
+            "sqrt",
+            "d_k",
+            "scaling"
+          ],
+          "simple": "Scores = Query · Key for every pair. Divide by √dₖ (dₖ = key size) so large vectors do not give huge numbers that make softmax too \"peaky\". Softmax turns each row of scores into weights that sum to 1. Multiply weights by Values.",
+          "example": "Scores for \"it\" vs [animal, street, tired] = [8, 4, 2], dₖ = 16 → ÷4 → [2, 1, 0.5] → softmax ≈ [0.63, 0.23, 0.14]. Output = 0.63·V(animal) + 0.23·V(street) + 0.14·V(tired).",
+          "realLife": "This exact formula (from \"Attention Is All You Need\", Google 2017) runs billions of times per second in data centers serving chatbots; optimized versions like FlashAttention make it fast on GPUs.",
+          "formula": "Attention(Q, K, V) = softmax(Q·Kᵀ / √dₖ) · V",
+          "code": "import torch, torch.nn.functional as F\nQ = K = V = torch.randn(1, 5, 16)          # batch, tokens, d_k\nscores = Q @ K.transpose(-2, -1) / 16**0.5\nweights = F.softmax(scores, dim=-1)        # each row sums to 1\nout = weights @ V                          # (1, 5, 16)"
+        },
+        {
+          "name": "Multi-Head Attention",
+          "keywords": [
+            "multi-head",
+            "multihead",
+            "heads",
+            "attention heads"
+          ],
+          "simple": "Instead of one attention, run several smaller ones in parallel (<b>heads</b>), each with its own Q/K/V matrices. Each head can learn a different relationship. Their outputs are concatenated and mixed by one more matrix.",
+          "example": "BERT-base has 12 heads per layer (each 64-dim, 12 × 64 = 768). One head may track \"the previous word\", another \"which noun does this pronoun refer to\", another \"verb ↔ object\".",
+          "realLife": "GPT-3 uses 96 heads per layer. Researchers inspect heads with tools like BertViz to understand what models learned.",
+          "formula": "MultiHead = Concat(head₁, …, headₕ) · Wᴼ",
+          "code": "import torch\nmha = torch.nn.MultiheadAttention(embed_dim=64, num_heads=8, batch_first=True)\nx = torch.randn(1, 10, 64)\nout, weights = mha(x, x, x)\nprint(out.shape, weights.shape)   # (1,10,64) (1,10,10)"
+        },
+        {
+          "name": "Positional Encoding",
+          "keywords": [
+            "positional encoding",
+            "position",
+            "sinusoidal",
+            "rope",
+            "word order"
+          ],
+          "simple": "Attention alone does not know word order — \"dog bites man\" and \"man bites dog\" would look the same. So we <b>add</b> a position signal to each word vector. The original Transformer used sine and cosine waves of different speeds.",
+          "example": "Position 0 → [sin 0, cos 0, …] = [0, 1, …]. Position 1 → [sin 1, cos 1, …] ≈ [0.84, 0.54, …]. Each position gets a unique \"barcode\" of wave values.",
+          "realLife": "Original Transformer & many encoders use sinusoidal or learned positions; Llama, Gemma and GPT-NeoX use RoPE (rotary embeddings), which helps with long documents.",
+          "formula": "PE(pos, 2i) = sin(pos / 10000^(2i/d)),  PE(pos, 2i+1) = cos(pos / 10000^(2i/d))"
+        },
+        {
+          "name": "Feed-Forward Layers (+ residual & layer norm)",
+          "keywords": [
+            "feed-forward",
+            "feed forward",
+            "ffn",
+            "mlp",
+            "residual",
+            "layer norm",
+            "layernorm",
+            "skip connection"
+          ],
+          "simple": "After attention mixes information <b>between</b> words, a small 2-layer neural network (the <b>feed-forward network</b>) processes each word <b>on its own</b>. <b>Residual connections</b> add the input back to the output (x + f(x)) and <b>layer norm</b> keeps numbers well-scaled, so very deep stacks train smoothly.",
+          "example": "BERT-base FFN: 768 → 3072 (ReLU/GELU) → 768 per token. One block = attention → add & norm → FFN → add & norm. BERT-base stacks 12 such blocks.",
+          "realLife": "The FFN layers hold most of a model's parameters and are thought to store much of its factual knowledge (e.g. \"Paris is the capital of France\").",
+          "formula": "FFN(x) = W₂ · GELU(W₁x + b₁) + b₂;   out = LayerNorm(x + Sublayer(x))"
+        }
+      ],
+      "howItWorks": [
+        "Tokenize the text and look up an embedding vector for each token.",
+        "Add positional encodings so the model knows word order.",
+        "Multi-head self-attention: every token gathers information from relevant tokens.",
+        "Add & norm, then a feed-forward network per token, then add & norm again.",
+        "Repeat the block N times (12 for BERT-base, 96 for GPT-3), then use the final vectors for the task."
+      ],
+      "takeaways": [
+        "Self-attention lets each token gather information from every other token in one step.",
+        "Attention = softmax(QKᵀ/√dₖ)·V; the √dₖ keeps softmax from becoming too sharp.",
+        "Multiple heads learn different relationships in parallel.",
+        "Positional encodings add word-order information; feed-forward layers process each token, with residuals + layer norm for stable training."
+      ],
+      "quiz": [
+        {
+          "q": "In attention, why divide Q·Kᵀ by √dₖ?",
+          "options": [
+            "To make the model smaller",
+            "To keep scores from getting too large so softmax does not become extremely peaky",
+            "To remove negative numbers",
+            "To sort the words"
+          ],
+          "answer": 1,
+          "explain": "Dot products grow with vector size; scaling keeps softmax gradients healthy."
+        },
+        {
+          "q": "Why do Transformers need positional encoding?",
+          "options": [
+            "Attention by itself has no notion of word order",
+            "To translate between languages",
+            "To reduce vocabulary size",
+            "To make softmax sum to 1"
+          ],
+          "answer": 0,
+          "explain": "Without positions, \"dog bites man\" and \"man bites dog\" would produce the same set of attention scores."
+        },
+        {
+          "q": "What is the main benefit of multi-head attention?",
+          "options": [
+            "It uses less memory than one head always",
+            "Different heads can focus on different relationships at the same time",
+            "It removes the need for training",
+            "It only looks at the previous word"
+          ],
+          "answer": 1,
+          "explain": "Each head has its own Q/K/V projections, so one can track syntax while another tracks coreference, etc."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Attention Visualizer",
+        "description": "Pick a sentence and a head, then hover or tap a word to see where it pays attention. Below, explore positional encodings."
+      }
+    },
+    {
+      "id": "nlp-variants",
+      "title": "Transformer Variants",
+      "summary": "BERT, GPT and T5: three ways to use the Transformer and when to pick each.",
+      "duration": "13 min",
+      "simple": "The original Transformer had two halves: an <b>encoder</b> (reads and understands) and a <b>decoder</b> (writes). Later models kept only one half or both: <b>encoder-only</b> models like BERT understand text, <b>decoder-only</b> models like GPT generate text, and <b>encoder-decoder</b> models like T5 turn one text into another.",
+      "analogy": "Think of a restaurant. BERT is the <b>food critic</b>: tastes the whole dish at once and judges it. GPT is the <b>storyteller chef</b>: adds one ingredient at a time, always based on what is already in the pot. T5 is the <b>translator waiter</b>: listens to your full order (encoder) and then writes it out for the kitchen in another language (decoder).",
+      "concepts": [
+        {
+          "name": "Encoder-only (BERT)",
+          "keywords": [
+            "bert",
+            "encoder",
+            "encoder-only",
+            "masked language model",
+            "mlm",
+            "roberta",
+            "classification",
+            "bidirectional"
+          ],
+          "simple": "BERT is trained with <b>Masked Language Modeling</b>: hide ~15% of words with <code>[MASK]</code> and guess them using words on <b>both</b> sides (bidirectional). It is great at understanding: classification, finding answers in text, and making sentence embeddings.",
+          "example": "\"The capital of France is [MASK].\" → BERT predicts <b>Paris</b> with high probability. Fine-tuned on reviews, the same model can label \"Loved it!\" as positive.",
+          "realLife": "<b>Google Search</b> has used BERT since 2019 to understand queries. Also spam/toxicity filters, resume screening, and semantic search (Sentence-BERT embeddings).",
+          "code": "from transformers import pipeline\nfill = pipeline(\"fill-mask\", model=\"bert-base-uncased\")\nfor r in fill(\"The capital of France is [MASK].\")[:3]:\n    print(r[\"token_str\"], round(r[\"score\"], 2))"
+        },
+        {
+          "name": "Decoder-only (GPT, Llama)",
+          "keywords": [
+            "gpt",
+            "llama",
+            "decoder",
+            "decoder-only",
+            "causal",
+            "causal mask",
+            "next token",
+            "autoregressive",
+            "chatgpt",
+            "llm"
+          ],
+          "simple": "GPT-style models are trained to <b>predict the next token</b>. A <b>causal mask</b> stops each token from looking at future tokens. To generate, the model predicts one token, appends it, and repeats (autoregressive).",
+          "example": "\"Once upon a time\" → model gives probabilities: \" there\" 62%, \" a\" 18%… Pick \" there\", then predict again: \" was\" 71%… → \"Once upon a time there was a little dragon…\"",
+          "realLife": "<b>ChatGPT</b> (GPT-4), Meta Llama, Gemini, Claude, GitHub Copilot, and <b>Gmail Smart Compose</b>-style autocomplete all generate text this way.",
+          "code": "from transformers import pipeline\ngen = pipeline(\"text-generation\", model=\"gpt2\")\nprint(gen(\"Once upon a time\", max_new_tokens=15)[0][\"generated_text\"])"
+        },
+        {
+          "name": "Encoder-Decoder (T5)",
+          "keywords": [
+            "t5",
+            "encoder-decoder",
+            "seq2seq",
+            "sequence to sequence",
+            "bart",
+            "translation",
+            "summarization",
+            "text-to-text",
+            "cross-attention"
+          ],
+          "simple": "The encoder reads the whole input bidirectionally; the decoder writes the output one token at a time and uses <b>cross-attention</b> to look back at the encoder. Google's T5 frames <b>every</b> task as text-to-text: a prefix tells it what to do.",
+          "example": "\"translate English to French: The house is wonderful.\" → \"La maison est merveilleuse.\" Same model: \"summarize: &lt;long article&gt;\" → one-line summary.",
+          "realLife": "Machine translation (Google Translate, <b>DeepL</b>), summarization tools (BART, PEGASUS), and grammar correctors use encoder-decoder models.",
+          "code": "from transformers import pipeline\nt5 = pipeline(\"text2text-generation\", model=\"t5-small\")\nprint(t5(\"translate English to French: The house is wonderful.\"))"
+        },
+        {
+          "name": "Choosing the right variant",
+          "keywords": [
+            "choose",
+            "which model",
+            "variant",
+            "comparison",
+            "when to use"
+          ],
+          "simple": "Ask: does my task <b>understand</b>, <b>generate</b>, or <b>transform</b> text? Understand → encoder-only. Open-ended generation/chat → decoder-only. Input-to-output mapping (translate, summarize) → encoder-decoder. Big decoder-only LLMs can do all three with prompting, but cost more.",
+          "example": "<ul><li>Spam detection on 1M emails/day → small BERT (fast, cheap)</li><li>Customer-support chatbot → GPT/Llama</li><li>Translate product pages → T5/mBART or a translation model</li><li>Semantic search → BERT-style embedding model</li></ul>",
+          "realLife": "Companies often mix them: a BERT-style embedding model retrieves documents, then a GPT-style LLM writes the answer (RAG, used in Bing Copilot and Perplexity)."
+        }
+      ],
+      "howItWorks": [
+        "Encoder-only: input → bidirectional attention → one vector per token → classifier or [MASK] prediction.",
+        "Decoder-only: prompt → causal attention → probability of next token → append → repeat.",
+        "Encoder-decoder: encoder reads input fully; decoder generates output token by token, attending to the encoder via cross-attention."
+      ],
+      "takeaways": [
+        "Encoder-only (BERT): bidirectional, best for understanding tasks and embeddings.",
+        "Decoder-only (GPT, Llama): causal mask, generates text one token at a time.",
+        "Encoder-decoder (T5): reads input fully, then writes output — ideal for translation and summarization.",
+        "Pick by task: understand → BERT, generate → GPT, transform → T5."
+      ],
+      "quiz": [
+        {
+          "q": "Which training objective is used by BERT?",
+          "options": [
+            "Predict the next token only",
+            "Masked language modeling (guess hidden words using both sides)",
+            "Image classification",
+            "Reinforcement learning only"
+          ],
+          "answer": 1,
+          "explain": "BERT hides ~15% of tokens and predicts them using left and right context."
+        },
+        {
+          "q": "What does a causal mask do in GPT?",
+          "options": [
+            "Hides the past",
+            "Prevents each token from attending to future tokens",
+            "Removes stop words",
+            "Doubles the vocabulary"
+          ],
+          "answer": 1,
+          "explain": "The lower-triangular mask means token i can only see tokens 1…i, so the model cannot cheat when predicting the next word."
+        },
+        {
+          "q": "You need to translate support tickets from Spanish to English. Which architecture fits best?",
+          "options": [
+            "Encoder-only",
+            "Encoder-decoder",
+            "Bag-of-Words",
+            "A single positional encoding"
+          ],
+          "answer": 1,
+          "explain": "Translation maps an input sequence to a new output sequence — the classic encoder-decoder (e.g., T5, mBART) use case."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: BERT vs GPT vs T5",
+        "description": "Switch between the three architectures, watch the data flow, and run each model's signature task."
+      }
+    }
+  ]
+}

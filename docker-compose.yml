@@ -1,0 +1,41 @@
+# NeuralPath — runs on your own computer.
+#   docker compose up --build   -> Postgres+pgvector + API/website on http://localhost:8000
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: neuralpath
+      POSTGRES_PASSWORD: neuralpath
+      POSTGRES_DB: neuralpath
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neuralpath -d neuralpath"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://neuralpath:neuralpath@db:5432/neuralpath
+      CONTENT_DIR: /app/content
+      FRONTEND_DIR: /app/frontend
+    volumes:
+      - ./content:/app/content:ro
+      - ./frontend:/app/frontend:ro
+      - models:/models
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  models:

@@ -1,0 +1,814 @@
+{
+  "id": "rag",
+  "num": "05",
+  "title": "RAG & AI Agents",
+  "short": "RAG",
+  "tagline": "Make LLMs answer from your own documents and take real actions with tools — from chunking and vector search to agents that plan, call APIs and work in teams.",
+  "hue": 210,
+  "widgetFile": "m5-rag.js",
+  "lessons": [
+    {
+      "id": "rag-chunking",
+      "title": "Document Parsing & Chunking",
+      "summary": "What RAG is, and how raw PDFs and docs are cleaned and cut into chunks an AI can search.",
+      "duration": "14 min",
+      "simple": "An LLM only knows what it saw during training. <b>RAG (Retrieval-Augmented Generation)</b> fixes this: before answering, it <em>searches</em> your documents and pastes the most relevant pieces into the prompt. To make documents searchable, we first extract clean text from them and cut it into small pieces called <b>chunks</b>.",
+      "analogy": "RAG is an <b>open-book exam</b>. A closed-book student guesses from memory (and sometimes bluffs). An open-book student flips to the right page first, then answers. Chunking is like putting <b>sticky tabs</b> on the textbook: tabs on every topic make the right page fast to find — but a tab in the middle of a sentence is useless.",
+      "concepts": [
+        {
+          "name": "What is RAG (Retrieve, then Generate)",
+          "keywords": [
+            "rag",
+            "retrieval augmented generation",
+            "retrieval",
+            "retrieve",
+            "grounding",
+            "hallucination",
+            "knowledge base",
+            "open book"
+          ],
+          "simple": "RAG has two steps. <b>Retrieve:</b> search a knowledge base for the few chunks most related to the question. <b>Generate:</b> give those chunks + the question to an LLM and ask it to answer <em>using only that context</em>. The LLM’s weights never change — you just hand it the right notes at the right moment.",
+          "example": "A ShopKart customer asks, <em>\"How many days do I have to return shoes?\"</em><br>1) The question is searched against 2,000 help-center chunks.<br>2) Top hit: <code>\"You can return any product within 30 days of delivery.\"</code><br>3) Prompt = that chunk + question → LLM answers <em>\"30 days from delivery\"</em> and can cite the source. When the policy changes to 45 days, you only update the document — no retraining.",
+          "realLife": "<b>Perplexity</b> and <b>ChatGPT search</b> retrieve web pages before answering. <b>Notion AI</b> Q&amp;A searches your workspace. Customer-support bots (Intercom Fin, Zendesk AI) answer from company help docs. Internal assistants (Glean, Microsoft Copilot) search company files. RAG is popular because it is cheaper than fine-tuning, stays up to date, and reduces hallucinations.",
+          "formula": "answer = LLM( instructions + top-k retrieved chunks + question )",
+          "code": "from sentence_transformers import SentenceTransformer\nimport numpy as np\nmodel = SentenceTransformer(\"all-MiniLM-L6-v2\")\ndocs = [\"Returns accepted within 30 days.\", \"We ship to 40 countries.\"]\ndoc_vecs = model.encode(docs, normalize_embeddings=True)\nq = \"How long can I return an item?\"\nq_vec = model.encode(q, normalize_embeddings=True)\nbest = docs[int(np.argmax(doc_vecs @ q_vec))]      # retrieve\nprompt = f\"Answer ONLY from this context:\\n{best}\\n\\nQuestion: {q}\"\n# send prompt to any LLM (Gemini, GPT, Claude...)  # generate"
+        },
+        {
+          "name": "Unstructured PDF / Document Extraction",
+          "keywords": [
+            "pdf",
+            "ocr",
+            "parsing",
+            "parse",
+            "extraction",
+            "extract",
+            "tables",
+            "headers",
+            "unstructured",
+            "scanned",
+            "document ai"
+          ],
+          "simple": "PDFs are made for <em>printing</em>, not for machines to read. Text may sit in two columns, inside tables, or be a scanned <em>picture</em> of text. <b>Parsing</b> turns a messy file into clean text plus structure (titles, paragraphs, tables). <b>OCR</b> (Optical Character Recognition) reads text out of images. We also strip junk like repeated headers, footers and page numbers.",
+          "example": "A scanned insurance claim form arrives as an image. OCR reads <code>\"Policy No: 4471 … Claim amount: ₹12,500\"</code>. A naive extractor reads a 2-column table row-by-row and mixes cells into gibberish; a layout-aware parser keeps <code>| Item | Cost |</code> rows intact. Footer text <code>\"Page 3 of 10 — Confidential\"</code> is removed so it doesn’t pollute 10 chunks.",
+          "realLife": "Banks process KYC documents and statements, insurers read claim forms, law firms search contracts. Tools: <b>Unstructured.io</b>, <b>LlamaParse</b>, <b>Docling</b>, <b>Google Document AI</b>, <b>Azure AI Document Intelligence</b>, <b>Amazon Textract</b>, open-source <b>Tesseract</b> OCR. Garbage in = garbage out: bad parsing is one of the most common reasons RAG fails.",
+          "code": "from unstructured.partition.pdf import partition_pdf\n\nelements = partition_pdf(\"policy.pdf\", strategy=\"hi_res\",\n                         infer_table_structure=True)  # OCR + layout model\nfor el in elements[:6]:\n    print(el.category, \"|\", el.text[:60])\n# Title | Returns & Refunds\n# NarrativeText | You can return any product within 30 days...\n# Table | Item  Cost  ..."
+        },
+        {
+          "name": "Fixed-size Chunking (with overlap)",
+          "keywords": [
+            "fixed size",
+            "fixed",
+            "chunk size",
+            "overlap",
+            "chunking",
+            "chunk",
+            "window",
+            "tokens"
+          ],
+          "simple": "Cut the text every <b>N</b> characters (or tokens), no matter what. To avoid losing an idea that falls on a cut, each chunk repeats the last few characters of the previous one — this repeat is the <b>overlap</b>. We chunk at all because embedding models have input limits, small focused chunks match questions better, and fewer tokens in the prompt means lower cost.",
+          "example": "A 1,000-character page, chunk size 200, overlap 50 → step = 150. Chunks start at 0, 150, 300, 450, 600, 750, 900 → <b>7 chunks</b>. Without overlap, \"Refunds take 5-7 business days\" might be split into \"Refunds take 5-\" and \"7 business days\" — neither half answers the question. Overlap makes it likely that one chunk holds the whole sentence.",
+          "realLife": "The default in many quick-start RAG tutorials. Typical production settings: 256–1,024 tokens per chunk with 10–20% overlap. It is fast and predictable, but blind to meaning — it happily slices words in half (try it in the lab).",
+          "formula": "step = chunk_size − overlap   ·   #chunks ≈ ⌈(N − overlap) / step⌉",
+          "code": "def fixed_chunks(text, size=200, overlap=50):\n    step = size - overlap\n    return [text[i:i + size]\n            for i in range(0, max(len(text) - overlap, 1), step)]\n\nchunks = fixed_chunks(\"x\" * 1000)\nprint(len(chunks))   # 7"
+        },
+        {
+          "name": "Recursive Chunking",
+          "keywords": [
+            "recursive",
+            "recursive character",
+            "separators",
+            "paragraph",
+            "sentence",
+            "langchain",
+            "text splitter"
+          ],
+          "simple": "A smarter cutter that respects natural boundaries. It first tries to split on <b>paragraphs</b>; if a piece is still too big, it splits that piece on <b>lines</b>, then <b>sentences</b>, then <b>words</b>, and only as a last resort on characters. Then it packs neighbouring pieces together up to the size limit.",
+          "example": "Chunk size = 300. A help page has 3 paragraphs of 120, 450 and 90 characters. Paragraph 1 (120) fits. Paragraph 2 (450) is too big, so it is split into its 4 sentences (~110 each). Packing gives roughly: [P1 + S1 + S2] → [S3 + S4 + P3]. No sentence is cut in half.",
+          "realLife": "LangChain’s <b>RecursiveCharacterTextSplitter</b> is the most widely used default splitter in RAG apps. There are code-aware versions that split on <code>class</code> and <code>def</code> first for Python — used by coding assistants to index repositories.",
+          "code": "from langchain_text_splitters import RecursiveCharacterTextSplitter\n\nsplitter = RecursiveCharacterTextSplitter(\n    chunk_size=500,\n    chunk_overlap=50,\n    separators=[\"\\n\\n\", \"\\n\", \". \", \" \", \"\"],  # biggest first\n)\nchunks = splitter.split_text(long_text)"
+        },
+        {
+          "name": "Semantic Chunking",
+          "keywords": [
+            "semantic chunking",
+            "semantic",
+            "embedding",
+            "similarity",
+            "topic",
+            "breakpoint",
+            "meaning"
+          ],
+          "simple": "Instead of counting characters, cut where the <b>topic changes</b>. Embed every sentence, compare each sentence with the next one, and start a new chunk when similarity suddenly drops. Each chunk ends up being about one idea.",
+          "example": "Sentence similarities in a help page: returns→returns <b>0.82</b>, returns→refunds <b>0.79</b>, refunds→shipping <b>0.21</b> ✂, shipping→shipping <b>0.85</b>. With a breakpoint threshold of 0.5, the text splits exactly between the refund and shipping topics.",
+          "realLife": "Useful for text with no headings: meeting transcripts, podcasts, long articles, chat logs. Available as LangChain’s <b>SemanticChunker</b> and LlamaIndex’s <b>SemanticSplitterNodeParser</b>. Trade-off: you must embed every sentence, so indexing is slower and costs more.",
+          "code": "from langchain_experimental.text_splitter import SemanticChunker\nfrom langchain_openai import OpenAIEmbeddings\n\nchunker = SemanticChunker(OpenAIEmbeddings(),\n                          breakpoint_threshold_type=\"percentile\")\ndocs = chunker.create_documents([long_text])\nprint(len(docs), docs[0].page_content[:80])"
+        },
+        {
+          "name": "Layout-aware Chunking",
+          "keywords": [
+            "layout aware",
+            "layout",
+            "structure",
+            "heading",
+            "section",
+            "markdown",
+            "metadata",
+            "table chunking",
+            "document structure"
+          ],
+          "simple": "Use the document’s own structure — headings, sections, lists and tables — to decide chunk borders. One section becomes one chunk, a table stays whole, and the heading path (e.g. <code>HR Policy › Leave › Maternity</code>) is stored as <b>metadata</b> so the chunk never loses its context.",
+          "example": "An HR handbook chunk reads only <em>\"Employees get 26 weeks.\"</em> — 26 weeks of what? With layout-aware chunking it carries the metadata <code>section: Leave Policy › Maternity Leave</code>, so the question \"How long is maternity leave?\" finds it and the LLM knows what the number means.",
+          "realLife": "Best for manuals, legal contracts, policies, research papers and financial reports with clear sections and tables. Tools: LangChain <b>MarkdownHeaderTextSplitter</b>, Unstructured’s <b>chunk_by_title</b>, <b>LlamaParse</b>, <b>Docling</b>. Metadata also enables filters like \"only search the 2024 policy\".",
+          "code": "from langchain_text_splitters import MarkdownHeaderTextSplitter\n\nsplitter = MarkdownHeaderTextSplitter(\n    headers_to_split_on=[(\"#\", \"h1\"), (\"##\", \"h2\")])\nchunks = splitter.split_text(markdown_doc)\nprint(chunks[0].metadata)\n# {'h1': 'ShopKart Help Center', 'h2': 'Returns & Refunds'}"
+        }
+      ],
+      "howItWorks": [
+        "<b>Load</b> the sources: PDFs, web pages, Word files, Notion pages, tickets.",
+        "<b>Parse</b> them into clean text + structure (OCR for scans, keep tables, drop headers/footers).",
+        "<b>Chunk</b> the text (fixed, recursive, semantic or layout-aware) and attach metadata like source and section.",
+        "<b>Embed</b> each chunk into a vector and <b>store</b> it in a vector database (next lesson).",
+        "At question time: embed the question → <b>retrieve</b> the top-k chunks → put them in the prompt → the LLM <b>generates</b> a grounded answer with citations."
+      ],
+      "takeaways": [
+        "RAG = retrieve relevant chunks first, then let the LLM generate an answer from them.",
+        "Clean parsing (OCR, tables, no junk headers) matters as much as the model.",
+        "Fixed-size is simple but cuts mid-sentence; overlap softens the damage.",
+        "Recursive respects paragraphs/sentences; semantic splits on topic changes; layout-aware follows headings and keeps tables whole.",
+        "There is no perfect chunk size — measure retrieval quality and tune it."
+      ],
+      "quiz": [
+        {
+          "q": "Why does a RAG system retrieve documents before generating?",
+          "options": [
+            "To retrain the LLM on the documents",
+            "To give the LLM relevant, up-to-date facts in its prompt so it can answer from them",
+            "To make the LLM respond faster",
+            "To compress the LLM’s weights"
+          ],
+          "answer": 1,
+          "explain": "RAG does not change the model. It injects retrieved context into the prompt so answers are grounded in your current documents."
+        },
+        {
+          "q": "A 1,000-character text is split with chunk size 200 and overlap 50. What is the step between chunk starts?",
+          "options": [
+            "50",
+            "200",
+            "150",
+            "250"
+          ],
+          "answer": 2,
+          "explain": "step = chunk_size − overlap = 200 − 50 = 150, giving starts at 0, 150, 300, … (7 chunks)."
+        },
+        {
+          "q": "You are indexing a contract with numbered sections and pricing tables. Which strategy best keeps each clause and table intact with context?",
+          "options": [
+            "Fixed-size chunking with no overlap",
+            "Layout-aware chunking by headings, keeping tables whole",
+            "Splitting on every single word",
+            "Not chunking at all and embedding the whole 80-page file"
+          ],
+          "answer": 1,
+          "explain": "Layout-aware chunking follows the document structure, keeps tables together and stores the section path as metadata."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Chunking Strategies Side by Side",
+        "description": "Switch strategies, drag the size/overlap sliders and edit the text — watch where each method cuts."
+      }
+    },
+    {
+      "id": "rag-retrieval",
+      "title": "Vector Databases & Advanced Retrieval",
+      "summary": "How chunks are stored and searched: vector DBs, HNSW, BM25, dense, hybrid search, reranking and GraphRAG.",
+      "duration": "16 min",
+      "simple": "After chunking, we need to <b>find the right chunks fast</b>. Dense search matches by <em>meaning</em> using vectors; keyword search (BM25) matches <em>exact words</em>. The best systems combine both (<b>hybrid search</b>) and then use a careful <b>reranker</b> to pick the final few chunks.",
+      "analogy": "Finding a book in a huge library: the <b>catalogue</b> lets you look up exact titles and codes (keyword search). A <b>friendly librarian</b> understands \"something about saving money on cars\" and points you to the right shelf (dense search). Using both is hybrid search. Then you <b>skim the 10 books</b> she brought and keep the best 3 — that is reranking.",
+      "concepts": [
+        {
+          "name": "Vector Databases",
+          "keywords": [
+            "vector database",
+            "vector db",
+            "vector store",
+            "embeddings",
+            "pinecone",
+            "chroma",
+            "weaviate",
+            "qdrant",
+            "milvus",
+            "pgvector",
+            "faiss",
+            "cosine similarity"
+          ],
+          "simple": "An embedding model turns each chunk into a list of numbers (a <b>vector</b>) that captures its meaning — similar meanings get nearby vectors. A <b>vector database</b> stores millions of these vectors (plus the original text and metadata) and quickly returns the ones closest to a query vector.",
+          "example": "\"How do I send back my shoes?\" and \"Returns are accepted within 30 days\" share almost no words, but their vectors point in a similar direction: cosine similarity ≈ 0.78, versus ≈ 0.05 for \"We ship to 40 countries\". So the returns chunk is returned first. You can also filter: <code>where year = 2025 and lang = \"en\"</code>.",
+          "realLife": "Dedicated vector DBs: <b>Pinecone</b>, <b>Weaviate</b>, <b>Qdrant</b>, <b>Milvus</b>, <b>Chroma</b>. Add-ons to existing databases: <b>pgvector</b> for PostgreSQL, Elasticsearch/OpenSearch, MongoDB Atlas. Library: <b>FAISS</b> (Meta). Besides RAG, the same tech powers \"similar products\", image search and music recommendations.",
+          "formula": "cosine(A, B) = (A · B) / (‖A‖ × ‖B‖)   (1 = same direction, 0 = unrelated)",
+          "code": "import chromadb\n\nclient = chromadb.Client()\ncol = client.create_collection(\"help_docs\")\ncol.add(ids=[\"c1\", \"c2\"],\n        documents=[\"Returns accepted within 30 days.\",\n                   \"We ship to 40 countries.\"])\nres = col.query(query_texts=[\"Can I send back my shoes?\"], n_results=1)\nprint(res[\"documents\"])   # [['Returns accepted within 30 days.']]"
+        },
+        {
+          "name": "HNSW Indexing (Approximate Nearest Neighbour)",
+          "keywords": [
+            "hnsw",
+            "ann",
+            "approximate nearest neighbor",
+            "nearest neighbour",
+            "index",
+            "graph",
+            "layers",
+            "efsearch",
+            "small world"
+          ],
+          "simple": "Comparing a query with <em>every</em> vector is too slow at millions of vectors. <b>HNSW</b> (Hierarchical Navigable Small World) builds a <b>multi-layer graph</b>: the top layer has few nodes with long links (like highways), lower layers add more nodes and shorter links (city roads, then lanes). Search starts at the top, greedily hops closer to the query, and drops a layer each time it can’t improve. It is <b>approximate</b>: very fast, and almost always finds the true nearest neighbours.",
+          "example": "With 1 million vectors, brute force computes 1,000,000 distances per query. HNSW typically checks only a few hundred to a few thousand and still finds ~95–99% of the true top-10. Knobs: <code>M</code> (links per node — more = better recall, more memory) and <code>efSearch</code> (how wide to search — bigger = more accurate, slower).",
+          "realLife": "HNSW is the default or main index in <b>Qdrant</b>, <b>Weaviate</b>, <b>Milvus</b>, <b>pgvector</b>, Elasticsearch/OpenSearch kNN and FAISS. It is why a vector search over millions of documents in Notion AI or a support bot returns in milliseconds.",
+          "code": "import faiss, numpy as np\n\nd = 384                                   # embedding size\nvectors = np.random.rand(100_000, d).astype(\"float32\")\nindex = faiss.IndexHNSWFlat(d, 32)        # M = 32 links per node\nindex.hnsw.efSearch = 64                  # bigger = more accurate, slower\nindex.add(vectors)\ndist, ids = index.search(vectors[:1], 5)  # 5 approximate neighbours\nprint(ids)"
+        },
+        {
+          "name": "BM25 Keyword Search",
+          "keywords": [
+            "bm25",
+            "keyword search",
+            "lexical",
+            "sparse",
+            "tf-idf",
+            "tfidf",
+            "term frequency",
+            "idf",
+            "elasticsearch",
+            "lucene"
+          ],
+          "simple": "<b>BM25</b> is the classic search-engine score. A document scores high if it contains the query words (<b>term frequency</b>), especially <b>rare</b> words (<b>IDF</b> — a word in every document is worthless). Repeating a word 10 times doesn’t make it 10× better (<b>saturation</b>, controlled by k₁), and long documents are slightly penalised (length normalisation, controlled by b).",
+          "example": "Query: <code>error E42</code> over 9 help docs. \"E42\" appears in only 1 doc → high IDF → that doc ranks #1 with a big margin. A dense model may barely notice \"E42\" because it is a meaningless code to it. But BM25 fails on <code>can’t log in to my profile</code> vs a doc titled \"Reset your account password\" — no words in common, score 0.",
+          "realLife": "The default ranking in <b>Elasticsearch</b>, <b>OpenSearch</b>, <b>Apache Lucene/Solr</b>. Essential for exact things: product codes, error codes, names, legal section numbers, SKUs on Amazon/Flipkart-style search.",
+          "formula": "score(D,Q) = Σ IDF(q) · f(q,D)·(k₁+1) / ( f(q,D) + k₁·(1 − b + b·|D|/avgdl) ),  k₁≈1.2, b≈0.75",
+          "code": "from rank_bm25 import BM25Okapi\n\ndocs = [\"error e42 door lock failed\",\n        \"reset your account password\",\n        \"car oil change at home\"]\nbm25 = BM25Okapi([d.split() for d in docs])\nprint(bm25.get_scores(\"error e42\".split()))  # doc 0 scores highest"
+        },
+        {
+          "name": "Dense Vector Search",
+          "keywords": [
+            "dense retrieval",
+            "dense search",
+            "semantic search",
+            "embedding search",
+            "bi-encoder",
+            "synonyms",
+            "meaning"
+          ],
+          "simple": "<b>Dense search</b> embeds the query and every chunk with the same model (a <b>bi-encoder</b>) and returns the chunks with the most similar vectors. It understands synonyms and paraphrases — \"car\" ≈ \"vehicle\" ≈ \"automobile\" — even in different languages. Its weak spot is exact, rare tokens like codes, IDs and new names.",
+          "example": "Query: <code>cheap vehicle with good mileage</code>. The best doc says \"Affordable <em>hatchbacks</em> give excellent mileage…\" — \"cheap\"≈\"affordable\", \"vehicle\"≈\"hatchback\". Dense search ranks it first with a high score; for this doc BM25 can only see the one shared word \"mileage\". Try this preset in the lab.",
+          "realLife": "Semantic search in Google, Spotify podcast search, ChatGPT/Claude file search, Notion AI, e-commerce \"search by description\". Popular embedding models: OpenAI text-embedding-3, Google Gemini embeddings, Cohere Embed, open-source BGE/E5/MiniLM.",
+          "code": "from sentence_transformers import SentenceTransformer, util\n\nmodel = SentenceTransformer(\"all-MiniLM-L6-v2\")\ndocs = [\"Reset your account password\", \"Car oil change at home\"]\nhits = util.semantic_search(model.encode(\"can't log in to my profile\"),\n                            model.encode(docs), top_k=1)\nprint(docs[hits[0][0][\"corpus_id\"]])   # Reset your account password"
+        },
+        {
+          "name": "Hybrid Search (α weighting & Reciprocal Rank Fusion)",
+          "keywords": [
+            "hybrid search",
+            "hybrid",
+            "alpha",
+            "rrf",
+            "reciprocal rank fusion",
+            "fusion",
+            "sparse dense",
+            "combine"
+          ],
+          "simple": "Run <b>both</b> BM25 and dense search, then merge the results. Two common ways: <b>(1) weighted sum</b> — normalise both scores to 0–1 and blend them with a weight α; <b>(2) Reciprocal Rank Fusion (RRF)</b> — ignore raw scores and add up 1/(k + rank) from each list, so documents ranked high in <em>either</em> list rise to the top.",
+          "example": "Weighted: α = 0.7, dense = 0.80, BM25(normalised) = 0.40 → 0.7×0.80 + 0.3×0.40 = <b>0.68</b>.<br>RRF (k=60): a doc ranked #1 by BM25 and #3 by dense gets 1/61 + 1/63 ≈ 0.0164 + 0.0159 = <b>0.0323</b>. A doc ranked #2 in only one list gets 1/62 ≈ 0.0161.",
+          "realLife": "Most production RAG uses hybrid search: <b>Weaviate</b> (alpha parameter), <b>Elasticsearch</b> and <b>OpenSearch</b> (RRF), <b>Pinecone</b> sparse-dense vectors, <b>Azure AI Search</b> hybrid + semantic ranker. It handles both \"error E42\" and \"can’t log in\" well.",
+          "formula": "hybrid = α·dense + (1 − α)·bm25_norm   ·   RRF(d) = Σᵢ 1 / (k + rankᵢ(d)), k ≈ 60",
+          "code": "def rrf(rankings, k=60):\n    scores = {}\n    for ranking in rankings:          # each = list of doc ids, best first\n        for rank, doc in enumerate(ranking, start=1):\n            scores[doc] = scores.get(doc, 0) + 1 / (k + rank)\n    return sorted(scores, key=scores.get, reverse=True)\n\nbm25_list  = [\"D6\", \"D1\", \"D8\"]\ndense_list = [\"D8\", \"D6\", \"D2\"]\nprint(rrf([bm25_list, dense_list]))   # ['D6', 'D8', 'D1', 'D2']"
+        },
+        {
+          "name": "Cross-Encoder Reranking",
+          "keywords": [
+            "rerank",
+            "reranking",
+            "reranker",
+            "cross-encoder",
+            "cross encoder",
+            "cohere rerank",
+            "two-stage retrieval",
+            "precision"
+          ],
+          "simple": "Vector search compares <em>pre-computed</em> vectors — fast but rough. A <b>cross-encoder</b> reads the query and a document <b>together</b> in one model pass and outputs a precise relevance score. It is too slow to run on millions of docs, so we use two stages: fast retrieval gets the top 20–100, the reranker re-sorts them, and only the best 3–5 go to the LLM.",
+          "example": "Query: <code>fix my car</code>. Hybrid search puts \"Fixing a bicycle puncture\" at #2 just because it shares the word \"fix\". A cross-encoder reads the query and each document together, sees that a bicycle is not a car, and pushes it down below the car documents. In the lab, pick the \"fix my car\" preset and turn on the rerank toggle to see the ▲/▼ moves.",
+          "realLife": "<b>Cohere Rerank</b>, <b>Jina Reranker</b>, <b>Voyage rerank</b>, open-source <b>bge-reranker</b> and ms-marco cross-encoders. Web search engines have used multi-stage ranking like this for years. Adding a reranker is often the single cheapest boost to RAG answer quality.",
+          "code": "from sentence_transformers import CrossEncoder\n\nmodel = CrossEncoder(\"cross-encoder/ms-marco-MiniLM-L-6-v2\")\npairs = [(\"car maintenance\", \"Car oil change at home: drain old oil...\"),\n         (\"car maintenance\", \"Car insurance claims: after an accident...\")]\nprint(model.predict(pairs))   # higher score = more relevant"
+        },
+        {
+          "name": "GraphRAG",
+          "keywords": [
+            "graphrag",
+            "graph rag",
+            "knowledge graph",
+            "entities",
+            "relationships",
+            "multi-hop",
+            "community summaries",
+            "neo4j"
+          ],
+          "simple": "Normal RAG retrieves isolated chunks. <b>GraphRAG</b> first uses an LLM to extract <b>entities</b> (people, products, companies) and their <b>relationships</b> into a <b>knowledge graph</b>. At question time it follows the connections, which helps with <b>multi-hop</b> questions and with \"big picture\" questions across many documents (Microsoft’s GraphRAG also writes summaries of clusters of related entities).",
+          "example": "Question: <em>\"Which supplier of our delayed product is based in Pune?\"</em> No single chunk says this. The graph has <code>Product X —supplied_by→ Acme Parts</code> and <code>Acme Parts —located_in→ Pune</code>; following the two hops gives the answer. A global question like \"What are the top 5 complaint themes across 10,000 tickets?\" is answered from cluster summaries.",
+          "realLife": "<b>Microsoft GraphRAG</b> (open source), <b>Neo4j</b> + LLM integrations, LlamaIndex PropertyGraphIndex. Used in fraud investigation (who is connected to whom), pharma research (drug → gene → disease), supply chains and enterprise knowledge. Trade-off: building the graph costs many LLM calls."
+        }
+      ],
+      "howItWorks": [
+        "<b>Index time:</b> embed every chunk into a dense vector (and a keyword index for BM25); build an HNSW graph for fast lookup.",
+        "<b>Query time:</b> run BM25 and dense search in parallel, each returning its top ~50.",
+        "<b>Fuse</b> the two lists with an α-weighted sum or Reciprocal Rank Fusion.",
+        "<b>Rerank</b> the top 20–50 with a cross-encoder and keep the best 3–5.",
+        "Send those chunks (with sources) to the LLM. For multi-hop or global questions, add GraphRAG."
+      ],
+      "takeaways": [
+        "Vector databases store embeddings and return the nearest ones by cosine similarity.",
+        "HNSW makes nearest-neighbour search fast by hopping through a layered graph — approximate but highly accurate.",
+        "BM25 is great for exact and rare terms; dense search is great for meaning and synonyms.",
+        "Hybrid search (α blend or RRF) gets the best of both; a cross-encoder reranker sharpens the final top-k.",
+        "GraphRAG connects entities for multi-hop and big-picture questions."
+      ],
+      "quiz": [
+        {
+          "q": "A user searches for the exact error code \"E42\". Which retrieval method is most reliable for this?",
+          "options": [
+            "Dense vector search only",
+            "BM25 keyword search (or hybrid that includes it)",
+            "GraphRAG only",
+            "Random sampling"
+          ],
+          "answer": 1,
+          "explain": "Rare exact tokens like codes have high IDF in BM25, while dense embeddings often treat them as meaningless noise."
+        },
+        {
+          "q": "With Reciprocal Rank Fusion (k = 60), a document ranked #1 in BM25 and #3 in dense search gets which score?",
+          "options": [
+            "1/1 + 1/3 ≈ 1.33",
+            "1/61 + 1/63 ≈ 0.032",
+            "(1 + 3) / 60 ≈ 0.067",
+            "60 / 4 = 15"
+          ],
+          "answer": 1,
+          "explain": "RRF adds 1/(k + rank) from every list: 1/61 + 1/63 ≈ 0.0164 + 0.0159 = 0.0323."
+        },
+        {
+          "q": "Why is a cross-encoder used only on the top results instead of the whole database?",
+          "options": [
+            "It cannot read text",
+            "It reads query and document together for every pair, which is accurate but too slow for millions of docs",
+            "It only works with BM25",
+            "It needs a GPU per document"
+          ],
+          "answer": 1,
+          "explain": "Cross-encoders run a full model pass per (query, document) pair, so they are used as a second, precise stage on a short list."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Hybrid Search & Reranking",
+        "description": "Search 9 mini documents. Compare real BM25 scores with semantic scores, blend them with α or RRF, toggle the reranker, and watch HNSW search a layered graph."
+      }
+    },
+    {
+      "id": "rag-evaluation",
+      "title": "RAG Evaluation (The RAG Triad)",
+      "summary": "Measure whether your RAG system retrieves the right context and answers faithfully and on-topic.",
+      "duration": "12 min",
+      "simple": "A RAG system can fail in two places: the <b>retriever</b> can fetch the wrong chunks, or the <b>generator</b> (LLM) can ignore them and make things up. The <b>RAG Triad</b> checks three links: question ↔ context (<b>context relevance</b>), context ↔ answer (<b>groundedness</b>), and answer ↔ question (<b>answer relevance</b>).",
+      "analogy": "Grading a student’s open-book exam: Did they open the <b>right pages</b>? (context relevance) Is everything they wrote actually <b>on those pages</b>, or did they bluff? (groundedness) Did they answer <b>the question that was asked</b>, or write a lovely essay about something else? (answer relevance)",
+      "concepts": [
+        {
+          "name": "Why Evaluate RAG",
+          "keywords": [
+            "evaluation",
+            "evaluate",
+            "eval",
+            "evals",
+            "metrics",
+            "testing",
+            "quality",
+            "rag evaluation",
+            "regression"
+          ],
+          "simple": "Demos lie: a bot that nails 5 hand-picked questions can still fail 1 in 4 real ones. Every change — chunk size, embedding model, top-k, prompt, LLM — can improve one thing and break another. Evaluation gives you <b>numbers</b> so you can compare versions and catch regressions before users do.",
+          "example": "You switch chunk size from 1,000 to 400 characters and re-run 50 test questions. Context relevance rises 0.61 → 0.78, groundedness 0.83 → 0.90, answer relevance stays 0.92. Now you <em>know</em> the change helped, instead of guessing from a few chats.",
+          "realLife": "Teams building support bots, legal assistants and internal search run eval suites on every change, often in CI. In 2023, US lawyers were fined after submitting ChatGPT-invented court cases — exactly the kind of failure evaluation is meant to catch."
+        },
+        {
+          "name": "Context Relevance",
+          "keywords": [
+            "context relevance",
+            "context precision",
+            "context recall",
+            "retrieval quality",
+            "retriever",
+            "noise",
+            "relevant chunks"
+          ],
+          "simple": "Of the chunks the retriever returned, how many actually help answer the question? Low context relevance means the retriever is feeding the LLM noise. A sister metric, <b>context recall</b>, asks the opposite: did we retrieve <em>all</em> the facts needed?",
+          "example": "Question: \"What is the return window and how are refunds paid?\" Retrieved 5 chunks: return policy ✓, refund method ✓, packaging rule ✓, shipping countries ✗, office holidays ✗ → context relevance = 3/5 = <b>0.6</b>. If the refund chunk had been missed, recall would drop too.",
+          "realLife": "Low scores point to retrieval fixes: better chunking, hybrid search, a reranker, metadata filters or a better embedding model. RAGAS calls related metrics <em>context precision</em> and <em>context recall</em>; TruLens calls it <em>context relevance</em>.",
+          "formula": "context relevance ≈ relevant retrieved chunks / total retrieved chunks"
+        },
+        {
+          "name": "Groundedness / Faithfulness",
+          "keywords": [
+            "groundedness",
+            "faithfulness",
+            "grounded",
+            "faithful",
+            "hallucination",
+            "hallucinate",
+            "supported claims",
+            "citations"
+          ],
+          "simple": "Is every claim in the answer <b>supported by the retrieved context</b>? The answer is split into individual claims and each is checked against the context. A claim can even be <em>true in the real world</em> and still be ungrounded if it isn’t in the context — that means the model is answering from memory, which you can’t trust or cite.",
+          "example": "Answer: \"Returns within <b>90 days</b>, refunds go to your original payment method, plus a <b>₹500 voucher</b>.\" Context only mentions 30 days and the payment method. Claims: 1 supported, 2 unsupported → groundedness = 1/3 ≈ <b>0.33</b>. Classic generator hallucination.",
+          "realLife": "Critical in legal, medical, finance and HR assistants. Fixes: prompt \"answer ONLY from the context, say ‘I don’t know’ otherwise\", require citations per sentence, lower temperature, or use a model trained for grounded answers.",
+          "formula": "groundedness = claims supported by context / total claims in answer"
+        },
+        {
+          "name": "Answer Relevance",
+          "keywords": [
+            "answer relevance",
+            "answer relevancy",
+            "on-topic",
+            "addresses question",
+            "helpfulness",
+            "relevance"
+          ],
+          "simple": "Does the answer actually <b>address the user’s question</b> — fully and directly? An answer can be perfectly grounded and still useless if it talks about something else or only answers half the question.",
+          "example": "Question asks two things: return window <em>and</em> refund method. Answer: \"We ship to more than 40 countries.\" — 100% grounded in a shipping chunk, but answer relevance ≈ <b>0</b>. Answer \"You can return within 30 days.\" covers one of two parts → ≈ <b>0.5</b>.",
+          "realLife": "RAGAS estimates it by asking an LLM to generate questions the answer would fit, then measuring how similar they are to the real question. Low answer relevance often traces back to off-topic context or a vague system prompt."
+        },
+        {
+          "name": "How to Measure (LLM-as-Judge, RAGAS, TruLens, Golden Datasets)",
+          "keywords": [
+            "llm as judge",
+            "llm-as-a-judge",
+            "ragas",
+            "trulens",
+            "deepeval",
+            "golden dataset",
+            "ground truth",
+            "langsmith",
+            "test set",
+            "benchmark"
+          ],
+          "simple": "1) Build a <b>golden dataset</b>: 50–200 realistic questions with expected answers (and ideally the source chunks). 2) Run your pipeline on all of them. 3) Use a strong <b>LLM as a judge</b> with a clear rubric to score each triad metric. 4) Spot-check the judge against human ratings so you trust it. Frameworks automate this.",
+          "example": "A golden row: <code>Q: \"Can I return opened earphones?\" | expected: \"No — items must be unused\" | source: returns.md#2</code>. The judge LLM splits your bot’s answer into claims, marks each SUPPORTED / NOT SUPPORTED, and averages across all 120 questions → faithfulness 0.91.",
+          "realLife": "Open-source: <b>RAGAS</b>, <b>TruLens</b> (which coined \"RAG Triad\"), <b>DeepEval</b>, <b>Arize Phoenix</b>. Platforms: <b>LangSmith</b>, <b>Langfuse</b>, Vertex AI evaluation. Many teams also log real user questions with thumbs-up/down to grow their golden set.",
+          "code": "JUDGE_PROMPT = \"\"\"You are grading a RAG answer.\nContext: {context}\nAnswer: {answer}\nList each factual claim in the answer. Mark each one\nSUPPORTED or NOT SUPPORTED by the context.\nFinally output: faithfulness = supported / total\"\"\"\n\nprompt = JUDGE_PROMPT.format(context=ctx, answer=ans)\n# send prompt to a strong LLM, parse the score,\n# then average it over every question in your golden dataset"
+        }
+      ],
+      "howItWorks": [
+        "Collect a golden dataset of real questions with expected answers and sources.",
+        "Run the RAG pipeline and save question, retrieved chunks and answer for each item.",
+        "Score <b>context relevance</b> (question ↔ chunks), <b>groundedness</b> (chunks ↔ answer) and <b>answer relevance</b> (answer ↔ question), usually with an LLM judge.",
+        "Diagnose: low context relevance = retriever problem; low groundedness with good context = generator hallucination; low answer relevance = off-target answer or prompt.",
+        "Change one thing at a time, re-run, compare scores."
+      ],
+      "takeaways": [
+        "Evaluate the retriever and the generator separately — they fail in different ways.",
+        "Context relevance: did we fetch the right chunks? Groundedness: is every claim backed by them? Answer relevance: did we answer the actual question?",
+        "Grounded but irrelevant, or relevant but hallucinated — both are failures.",
+        "Use a golden dataset + LLM-as-judge (RAGAS, TruLens, DeepEval) and track scores over time."
+      ],
+      "quiz": [
+        {
+          "q": "Retrieved chunks are all on-topic, but the answer includes a \"₹500 voucher\" that appears in no document. Which triad metric drops?",
+          "options": [
+            "Context relevance",
+            "Groundedness / faithfulness",
+            "Answer relevance",
+            "None of them"
+          ],
+          "answer": 1,
+          "explain": "The context was fine, but the answer added an unsupported claim — that is a groundedness (generator hallucination) problem."
+        },
+        {
+          "q": "An answer has 4 claims; 3 are supported by the retrieved context. What is its groundedness?",
+          "options": [
+            "0.25",
+            "0.50",
+            "0.75",
+            "1.00"
+          ],
+          "answer": 2,
+          "explain": "Groundedness = supported claims / total claims = 3/4 = 0.75."
+        },
+        {
+          "q": "Context relevance is 0.2 and the answer faithfully repeats those off-topic chunks. What should you fix first?",
+          "options": [
+            "The retriever (chunking, hybrid search, reranking, embeddings)",
+            "The LLM temperature",
+            "The font of the chatbot",
+            "Nothing — groundedness is high so it’s fine"
+          ],
+          "answer": 0,
+          "explain": "The generator was faithful to bad context. Low context relevance points to the retrieval side."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: RAG Triad Inspector",
+        "description": "Choose which chunks the retriever returned and which answer the LLM wrote — then read the triad scores and the diagnosis."
+      }
+    },
+    {
+      "id": "rag-agents",
+      "title": "AI Agents & Tool Calling",
+      "summary": "How LLMs become agents that reason, call tools via JSON, remember things, and plug into MCP servers.",
+      "duration": "15 min",
+      "simple": "A chatbot only <em>talks</em>. An <b>AI agent</b> can also <em>act</em>: it decides which tool to use (search, calculator, calendar, database), reads the result, and keeps going until the job is done. Agents also have <b>memory</b> — short-term (this conversation) and long-term (facts saved across sessions).",
+      "analogy": "Think of a <b>smart personal assistant</b> with a phone and a notebook. You say \"book a meeting with Sara tomorrow\". They think (\"who is Sara?\"), check their notebook (long-term memory), call Sara’s office (tool), note the free slot on a sticky note (short-term memory), book it, and only then report back. The LLM is the brain; tools are the hands.",
+      "concepts": [
+        {
+          "name": "What is an AI Agent",
+          "keywords": [
+            "agent",
+            "ai agent",
+            "agents",
+            "agentic",
+            "autonomous",
+            "llm agent",
+            "assistant"
+          ],
+          "simple": "An AI agent is an LLM placed in a <b>loop</b> with <b>tools</b> and <b>memory</b>, given a goal. On each turn it decides the next step itself — which tool to call and with what inputs — looks at the result, and repeats until it can give a final answer or finish the task.",
+          "example": "Goal: \"Find the cheapest Delhi→Goa flight next Friday and add it to my calendar.\" A chatbot can only describe how to do this. An agent calls <code>search_flights</code>, compares 14 results, picks the ₹4,250 IndiGo flight, calls <code>create_event</code>, and replies with the confirmation.",
+          "realLife": "Coding agents (<b>Claude Code</b>, <b>GitHub Copilot</b> agent mode, <b>Cursor</b>, Devin) read code, run tests and fix bugs. <b>ChatGPT agent</b> browses and fills forms; <b>Perplexity</b> runs many searches per question; customer-service agents (Sierra, Intercom Fin) look up orders and process returns.",
+          "formula": "agent = LLM (brain) + tools (hands) + memory + loop until done"
+        },
+        {
+          "name": "ReAct Framework (Reason + Act)",
+          "keywords": [
+            "react",
+            "re-act",
+            "reason and act",
+            "reasoning",
+            "thought",
+            "action",
+            "observation",
+            "agent loop",
+            "scratchpad"
+          ],
+          "simple": "<b>ReAct</b> (Yao et al., 2022) is the classic agent loop. The LLM writes a <b>Thought</b> (what it needs and why), then an <b>Action</b> (a tool call). Your code runs the tool and appends the <b>Observation</b> (result). Repeat until the LLM writes a <b>Final Answer</b>. Reasoning before acting makes the agent more accurate and its behaviour easy to inspect.",
+          "example": "Q: \"Weather in Delhi in Fahrenheit?\"<br>Thought: need Delhi weather → Action: <code>get_weather(city=\"Delhi\")</code> → Observation: 31 °C.<br>Thought: convert → Action: <code>calculator(\"31*9/5+32\")</code> → Observation: 87.8.<br>Final Answer: \"About 87.8 °F (31 °C).\" Two tool calls, three LLM turns.",
+          "realLife": "The ReAct pattern underlies LangChain/LangGraph agents, LlamaIndex agents, the OpenAI Agents SDK and most coding agents. Modern \"reasoning\" models do the Thought part internally but still follow the same act-observe loop.",
+          "formula": "Thought → Action → Observation → Thought → … → Final Answer"
+        },
+        {
+          "name": "Function / Tool Calling (JSON Schema)",
+          "keywords": [
+            "function calling",
+            "tool calling",
+            "tool use",
+            "tools",
+            "json schema",
+            "json",
+            "api call",
+            "structured output"
+          ],
+          "simple": "You describe each tool to the LLM with a <b>name</b>, a <b>description</b> and a <b>JSON Schema</b> of its parameters. When the model wants a tool, it replies with structured JSON like <code>{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Delhi\"}}</code> instead of text. <b>Your code</b> runs the real function and sends the result back. The model never executes anything itself.",
+          "example": "Schema: <code>get_weather(city: string, required)</code>. User: \"Is it hot in Delhi?\" → model returns the JSON call → your app calls the weather API → sends back <code>{\"temp_c\": 31}</code> → model says \"Yes, 31 °C.\" Clear descriptions matter: the model chooses tools by reading them.",
+          "realLife": "Supported by OpenAI, Google Gemini, Anthropic Claude, Mistral and open models (Llama, Qwen). Powers ChatGPT’s web search and code tools, Gemini’s Google Workspace actions, and every \"AI books your appointment\" feature.",
+          "code": "from openai import OpenAI\nclient = OpenAI()\ntools = [{\"type\": \"function\", \"function\": {\n    \"name\": \"get_weather\",\n    \"description\": \"Current weather for a city in Celsius\",\n    \"parameters\": {\"type\": \"object\",\n                   \"properties\": {\"city\": {\"type\": \"string\"}},\n                   \"required\": [\"city\"]}}}]\nresp = client.chat.completions.create(model=\"gpt-4o-mini\", tools=tools,\n    messages=[{\"role\": \"user\", \"content\": \"Weather in Delhi?\"}])\ncall = resp.choices[0].message.tool_calls[0]\nprint(call.function.name, call.function.arguments)  # get_weather {\"city\": \"Delhi\"}"
+        },
+        {
+          "name": "Short-term Memory",
+          "keywords": [
+            "short-term memory",
+            "short term memory",
+            "context window",
+            "conversation history",
+            "scratchpad",
+            "working memory",
+            "chat history"
+          ],
+          "simple": "<b>Short-term memory</b> is everything currently inside the LLM’s <b>context window</b>: the system prompt, the conversation so far, and the agent’s thoughts, tool calls and observations (the scratchpad). It is fast and precise, but limited in size and wiped when the session ends.",
+          "example": "A ReAct run grows the prompt every step: 900 tokens of instructions + tool schemas, then +60 per thought, +40 per call, +80 per observation. After 30 steps it may hit the model’s limit, so agents <b>summarise</b> or <b>trim</b> old steps. Watch the \"Context tokens\" counter in the lab.",
+          "realLife": "Why ChatGPT or Gemini remember what you said 5 messages ago in the same chat, but not in a brand-new chat. Coding agents compress long sessions (\"compaction\") to keep working on big tasks."
+        },
+        {
+          "name": "Long-term Memory",
+          "keywords": [
+            "long-term memory",
+            "long term memory",
+            "persistent memory",
+            "memory store",
+            "user profile",
+            "remember",
+            "personalization"
+          ],
+          "simple": "<b>Long-term memory</b> survives across sessions. The agent <b>writes</b> important facts to a database or vector store (\"user is vegetarian\") and later <b>retrieves</b> the relevant ones and puts them into the prompt. It is essentially RAG over the agent’s own history and your preferences.",
+          "example": "Week 1: \"I prefer meetings after 2 PM\" → saved. Week 3: \"Book a meeting with Sara\" → the agent searches memory, finds Sara’s email and your 2 PM preference, and books 3 PM without asking. It then saves \"Meeting with Sara: Fri 3 PM\" for later questions.",
+          "realLife": "<b>ChatGPT Memory</b>, Claude’s memory and Projects, Gemini’s saved info. Developer tools: <b>Mem0</b>, LangGraph memory store, <b>Letta</b> (MemGPT). Good systems let users view and delete memories for privacy."
+        },
+        {
+          "name": "MCP (Model Context Protocol)",
+          "keywords": [
+            "mcp",
+            "model context protocol",
+            "mcp server",
+            "mcp client",
+            "usb-c",
+            "resources",
+            "prompts",
+            "connectors",
+            "anthropic"
+          ],
+          "simple": "<b>MCP</b> is an open standard (introduced by Anthropic in Nov 2024) for connecting AI apps to tools and data — often called <b>\"USB-C for AI tools\"</b>. A <b>server</b> wraps a system (GitHub, Slack, a database) once; any MCP-compatible <b>client</b> app can then use it. Servers expose three things: <b>tools</b> (actions the model can call), <b>resources</b> (read-only data like files or records) and <b>prompts</b> (reusable templates).",
+          "example": "Before MCP, 5 AI apps × 10 services = 50 custom integrations. With MCP: 10 servers + 5 clients. Install the GitHub MCP server once and Claude Desktop, Cursor and VS Code can all call <code>create_issue</code> or read a repo file. Local servers talk over stdio; remote ones over HTTP.",
+          "realLife": "Supported by <b>Claude</b> (desktop and Claude Code), <b>ChatGPT</b> connectors, <b>Cursor</b>, <b>VS Code / GitHub Copilot</b>, <b>Gemini CLI</b> and many more; OpenAI and Google adopted it in 2025. Thousands of community servers exist for Postgres, Google Drive, Figma, Jira, Stripe and more.",
+          "code": "from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP(\"weather\")\n\n@mcp.tool()\ndef get_weather(city: str) -> str:\n    \"\"\"Current weather for a city.\"\"\"\n    return f\"{city}: 31 C, sunny\"\n\n@mcp.resource(\"config://units\")\ndef units() -> str:\n    return \"celsius\"\n\nmcp.run()   # now any MCP client (Claude, Cursor, VS Code...) can use it"
+        }
+      ],
+      "howItWorks": [
+        "The app sends the LLM: system prompt + tool schemas + relevant long-term memories + the user request.",
+        "The LLM writes a <b>Thought</b> and either a tool call (JSON) or a Final Answer.",
+        "Your code validates and runs the tool, then appends the <b>Observation</b> to the context (short-term memory).",
+        "Loop until the LLM gives a Final Answer (with a max-steps limit for safety).",
+        "Save anything worth remembering to long-term memory. Tools can come from your own code or from MCP servers."
+      ],
+      "takeaways": [
+        "Agent = LLM + tools + memory, running in a loop toward a goal.",
+        "ReAct alternates Thought → Action → Observation until a Final Answer.",
+        "Tool calling: the LLM outputs JSON matching a schema; your code executes it.",
+        "Short-term memory = the context window; long-term memory = a store the agent reads and writes across sessions.",
+        "MCP standardises how apps plug into tools, resources and prompts — build once, use everywhere."
+      ],
+      "quiz": [
+        {
+          "q": "In function calling, who actually executes the tool (e.g. the weather API call)?",
+          "options": [
+            "The LLM runs it inside its weights",
+            "Your application code, after the LLM returns a JSON tool call",
+            "The user’s browser automatically",
+            "The embedding model"
+          ],
+          "answer": 1,
+          "explain": "The model only outputs the structured call. Your code runs the real function and feeds the result back as an observation."
+        },
+        {
+          "q": "What is the correct order of one ReAct cycle?",
+          "options": [
+            "Action → Thought → Answer",
+            "Observation → Action → Thought",
+            "Thought → Action → Observation",
+            "Answer → Observation → Thought"
+          ],
+          "answer": 2,
+          "explain": "The model reasons (Thought), calls a tool (Action), then reads the tool result (Observation) before the next Thought."
+        },
+        {
+          "q": "Which of these does an MCP server expose to clients?",
+          "options": [
+            "Only model weights",
+            "Tools, resources and prompts",
+            "GPU drivers",
+            "A replacement LLM"
+          ],
+          "answer": 1,
+          "explain": "MCP servers expose tools (actions), resources (read-only data) and prompts (templates) to any MCP-compatible client app."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: ReAct Agent Simulator",
+        "description": "Pick a task and step through the Thought → Action → Observation loop. Watch which tool schema is called and how short- and long-term memory change."
+      }
+    },
+    {
+      "id": "rag-multiagent",
+      "title": "Multi-Agent Orchestration",
+      "summary": "Break big goals into subtasks, let specialist agents collaborate, keep humans in charge of risky actions, and trace everything.",
+      "duration": "13 min",
+      "simple": "For big jobs, one agent doing everything gets confused. Instead, a <b>planner</b> breaks the goal into subtasks and hands them to <b>specialist agents</b> (researcher, writer, reviewer, executor). Risky steps wait for <b>human approval</b>, and every step is <b>traced</b> so you can see time, tokens and cost.",
+      "analogy": "A <b>wedding planner</b> doesn’t cook, decorate and play music herself. She splits the job, assigns the caterer, decorator and DJ, checks their work, and asks the family before spending big money on the venue. Her diary of who did what, when and at what cost is the <b>trace</b>.",
+      "concepts": [
+        {
+          "name": "Task Decomposition",
+          "keywords": [
+            "task decomposition",
+            "decompose",
+            "planning",
+            "planner",
+            "subtasks",
+            "break down",
+            "plan"
+          ],
+          "simple": "Splitting a big, vague goal into small, clear subtasks — each with an owner, inputs and a definition of \"done\". LLMs are much more reliable on small focused steps than on one giant request.",
+          "example": "Goal: \"Plan a 3-day Goa trip under ₹30,000.\" Planner output: 1) find flights (≤ ₹10,000), 2) find a hotel near the beach (≤ ₹12,000), 3) draft a day-by-day itinerary, 4) check the total stays under budget. Each step can be checked on its own.",
+          "realLife": "\"Deep Research\" features in ChatGPT, Gemini and Perplexity split one question into dozens of sub-searches. Coding agents plan which files to change before editing. Project tools like Asana and Notion AI turn goals into task lists."
+        },
+        {
+          "name": "Multi-Agent Collaboration Patterns",
+          "keywords": [
+            "multi-agent",
+            "multi agent",
+            "orchestrator",
+            "orchestrator-worker",
+            "supervisor",
+            "worker",
+            "pipeline",
+            "sequential",
+            "debate",
+            "crewai",
+            "autogen",
+            "langgraph"
+          ],
+          "simple": "<b>Supervisor / orchestrator-worker:</b> a lead agent assigns every subtask and collects every result — flexible and easy to control. <b>Sequential pipeline:</b> agents pass work along a fixed chain like an assembly line — simple and predictable. <b>Debate:</b> two or more agents argue or critique each other in rounds and a judge decides — better quality on hard questions, but more tokens.",
+          "example": "Blog post: Pipeline = Researcher → Writer → Reviewer → Publisher. Supervisor = Planner talks to each in turn and can re-assign if the review fails. Debate = Writer and Reviewer go back and forth twice until they agree, then the Planner judges. In the lab, debate adds extra spans and tokens — quality has a cost.",
+          "realLife": "Frameworks: <b>LangGraph</b>, <b>CrewAI</b>, <b>Microsoft AutoGen</b>, <b>OpenAI Agents SDK</b>, Google ADK. Anthropic’s research feature uses a lead agent with parallel sub-agents, and reported multi-agent runs use roughly 15× more tokens than a normal chat. Use multiple agents only when the task truly benefits."
+        },
+        {
+          "name": "Human-in-the-Loop Approval Boundaries",
+          "keywords": [
+            "human in the loop",
+            "human-in-the-loop",
+            "hitl",
+            "approval",
+            "approve",
+            "guardrails",
+            "permissions",
+            "risk",
+            "interrupt",
+            "safety"
+          ],
+          "simple": "Decide in advance <b>which actions an agent may take alone</b> and which must <b>pause for a human</b>. Rule of thumb: autonomy for cheap, reversible, internal actions; approval for anything irreversible, public, expensive or legally sensitive. Also give each agent only the permissions it needs (least privilege).",
+          "example": "Refund policy: refunds ≤ ₹5,000 are auto-approved; a ₹7,500 refund pauses and shows a manager <b>Approve / Reject</b>. Publishing a blog post always needs an editor’s OK; saving a draft doesn’t. Rejecting stops the action safely and records why.",
+          "realLife": "<b>Claude Code</b> and other coding agents ask before running shell commands or editing files; <b>ChatGPT agent</b> asks for confirmation before purchases or sending emails; LangGraph has <code>interrupt()</code> for approval steps. Banks require human sign-off above set amounts."
+        },
+        {
+          "name": "Agent Observability & Tracing",
+          "keywords": [
+            "observability",
+            "tracing",
+            "trace",
+            "span",
+            "spans",
+            "latency",
+            "tokens",
+            "cost",
+            "langsmith",
+            "langfuse",
+            "opentelemetry",
+            "monitoring",
+            "debugging"
+          ],
+          "simple": "A <b>trace</b> records one whole agent run; inside it, each LLM call, tool call or hand-off is a <b>span</b> with start time, duration, inputs/outputs, tokens and cost. A waterfall view shows where time and money go and exactly where things went wrong.",
+          "example": "A blog run trace: Planner 1.6 s / 1,200 tokens, Researcher 3.2 s / 2,400, Writer 6.5 s / 3,800, Reviewer 2.8 s / 1,900 … The Writer is the slowest span — so try a faster model or a shorter brief there. If the final post had a wrong fact, you can open the Researcher span and see which source it came from.",
+          "realLife": "<b>LangSmith</b>, <b>Langfuse</b>, <b>Arize Phoenix</b>, <b>Helicone</b>, Datadog LLM Observability, and the <b>OpenTelemetry</b> GenAI conventions. Teams use traces to debug, control cost, detect loops and audit what an agent did.",
+          "code": "from opentelemetry import trace\ntracer = trace.get_tracer(\"support-agent\")\n\nwith tracer.start_as_current_span(\"run: refund #A1092\"):\n    with tracer.start_as_current_span(\"researcher.lookup_order\") as span:\n        span.set_attribute(\"llm.tokens\", 900)\n        order = lookup_order(\"A1092\")\n    with tracer.start_as_current_span(\"executor.issue_refund\") as span:\n        span.set_attribute(\"refund.amount_inr\", 7500)\n        issue_refund(order)"
+        }
+      ],
+      "howItWorks": [
+        "The <b>Planner</b> reads the goal and decomposes it into subtasks with owners.",
+        "Work flows through a pattern: supervisor (hub and spoke), pipeline (chain) or debate (rounds of critique).",
+        "Each agent uses its own tools and prompt; results go back to the planner or on to the next agent.",
+        "Before any risky action, the run <b>pauses</b> for human approval; reject = safe stop.",
+        "Every step is recorded as a span in a trace, so you can review latency, tokens, cost and errors."
+      ],
+      "takeaways": [
+        "Decompose big goals into small, checkable subtasks.",
+        "Supervisor = flexible control, pipeline = simple assembly line, debate = higher quality at higher cost.",
+        "Draw clear approval boundaries: humans approve irreversible, public or expensive actions.",
+        "Trace every run (spans with time, tokens, cost) to debug and optimise agents."
+      ],
+      "quiz": [
+        {
+          "q": "Your policy auto-approves refunds up to ₹5,000. An agent wants to refund ₹7,500. What should happen?",
+          "options": [
+            "Refund immediately — agents are trusted",
+            "Pause and ask a human to approve or reject",
+            "Split it into two refunds of ₹3,750 to avoid approval",
+            "Delete the request"
+          ],
+          "answer": 1,
+          "explain": "Above the boundary the action is high-risk and must wait for human approval. Splitting to dodge the rule would be a guardrail failure."
+        },
+        {
+          "q": "In the orchestrator-worker (supervisor) pattern, who assigns subtasks?",
+          "options": [
+            "Every agent picks tasks randomly",
+            "A central planner/supervisor agent",
+            "The end user for every step",
+            "The vector database"
+          ],
+          "answer": 1,
+          "explain": "A lead (planner/supervisor) agent delegates subtasks to workers and collects their results."
+        },
+        {
+          "q": "In agent tracing, what is a \"span\"?",
+          "options": [
+            "The total monthly bill",
+            "One timed step (LLM call, tool call or hand-off) inside a trace, with tokens and cost",
+            "The width of the context window",
+            "A type of embedding"
+          ],
+          "answer": 1,
+          "explain": "A trace is the whole run; spans are its individual timed steps, which together form the waterfall view."
+        }
+      ],
+      "widget": {
+        "title": "Interactive Lab: Multi-Agent Orchestration Simulator",
+        "description": "Pick a goal and collaboration pattern, run the team, approve or reject risky actions, and read the trace waterfall."
+      }
+    }
+  ]
+}

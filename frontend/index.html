@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralPath — Interactive AI/ML Tutor | Learn ML, Deep Learning, NLP, LLMs, RAG & Agents</title>
+  <meta name="description" content="Learn AI and Machine Learning by doing. Simple explanations, easy examples, real-life uses and hands-on interactive labs for ML, Deep Learning, NLP, Transformers, Generative AI, RAG and AI Agents." />
+  <meta name="theme-color" content="#0b0f14" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f2a2a'/%3E%3Ccircle cx='9' cy='10' r='3' fill='%232ee6c5'/%3E%3Ccircle cx='9' cy='22' r='3' fill='%232ee6c5'/%3E%3Ccircle cx='23' cy='16' r='3.5' fill='%23ffb547'/%3E%3Cpath d='M11.5 11l8.8 4M11.5 21l8.8-4' stroke='%232ee6c5' stroke-width='1.6'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="btn btn-ghost btn-icon menu-btn" id="menu-btn" aria-label="Open navigation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a href="#/" class="brand" id="brand-link" aria-label="NeuralPath home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="7" r="2.2" fill="#2ee6c5"/><circle cx="6" cy="17" r="2.2" fill="#2ee6c5"/><circle cx="18" cy="12" r="2.6" fill="#ffb547"/><path d="M8 8l7.6 3.2M8 16l7.6-3.2" stroke="#2ee6c5" stroke-width="1.4"/></svg>
+      </span>
+      <span class="brand-text">NeuralPath</span><small>AI/ML tutor</small>
+    </a>
+    <button class="topbar-search" id="search-trigger" aria-label="Search lessons and concepts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span>Search concepts — e.g. “LoRA”, “dropout”</span>
+      <span class="kbd">Ctrl K</span>
+    </button>
+    <div class="topbar-right">
+      <div class="progress-pill" title="Your learning progress">
+        <svg class="progress-ring" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="track" cx="18" cy="18" r="15"/>
+          <circle class="fill" id="progress-ring-fill" cx="18" cy="18" r="15" stroke-dasharray="94.25" stroke-dashoffset="94.25"/>
+        </svg>
+        <span class="label"><b id="progress-count">0/0</b> lessons</span>
+      </div>
+      <div id="auth-slot" class="auth-slot"></div>
+    </div>
+  </header>
+  <div class="read-progress" id="read-progress"></div>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Course navigation"></nav>
+    <div class="scrim" id="scrim"></div>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+
+  <!-- Search -->
+  <div class="overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="search-box">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search-input" type="text" placeholder="Search lessons and concepts…" autocomplete="off" spellcheck="false" />
+        <span class="kbd">Esc</span>
+      </div>
+      <div class="search-results" id="search-results"></div>
+      <div class="search-foot"><span><span class="kbd">↑↓</span> navigate</span><span><span class="kbd">Enter</span> open</span></div>
+    </div>
+  </div>
+
+  <!-- AI Tutor -->
+  <button class="tutor-fab" id="tutor-fab" aria-label="Ask the AI tutor">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
+    <span>Ask Tutor</span>
+  </button>
+  <section class="tutor-panel" id="tutor-panel" aria-label="AI tutor chat">
+    <div class="tutor-head">
+      <div class="tutor-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="7" r="2.2" fill="#2ee6c5"/><circle cx="6" cy="17" r="2.2" fill="#2ee6c5"/><circle cx="18" cy="12" r="2.6" fill="#ffb547"/><path d="M8 8l7.6 3.2M8 16l7.6-3.2" stroke="#2ee6c5" stroke-width="1.4"/></svg></div>
+      <div><b>Neo — your AI tutor</b><small><i></i><span id="tutor-mode">Explains any concept from the course</span></small></div>
+      <button class="tutor-close" id="tutor-close" aria-label="Close tutor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="tutor-msgs" id="tutor-msgs"></div>
+    <div class="tutor-suggest" id="tutor-suggest"></div>
+    <form class="tutor-form" id="tutor-form" autocomplete="off">
+      <input id="tutor-input" type="text" placeholder="Ask: what is overfitting?" aria-label="Ask a question" />
+      <button class="btn btn-primary btn-sm" type="submit" id="tutor-send">Ask</button>
+    </form>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Sign in -->
+  <div class="overlay" id="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="search-box auth-box">
+      <div class="auth-head">
+        <div class="tutor-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="7" r="2.2" fill="#2ee6c5"/><circle cx="6" cy="17" r="2.2" fill="#2ee6c5"/><circle cx="18" cy="12" r="2.6" fill="#ffb547"/><path d="M8 8l7.6 3.2M8 16l7.6-3.2" stroke="#2ee6c5" stroke-width="1.4"/></svg></div>
+        <div><h2 id="auth-title">Save your progress</h2><p>Sign in to sync completed lessons and quiz scores across devices.</p></div>
+      </div>
+      <div class="auth-body">
+        <div id="google-btn" class="google-btn"></div>
+        <button class="btn btn-ghost" type="button" id="dev-login-btn" hidden>Continue as demo user <span class="kbd">dev</span></button>
+        <p class="auth-note" id="auth-note"></p>
+      </div>
+      <div class="search-foot"><span>Your progress keeps working in this browser even without signing in.</span></div>
+    </div>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
